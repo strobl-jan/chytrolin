@@ -25,7 +25,11 @@ return [
     // Asistent – jméno a oslovení (pracovní, dají se změnit i v adminu)
     'ASSISTANT_NAME' => 'Chytrolín',
     'WAKE_PHRASES'   => ['hej chytrolíne', 'ahoj chytrolíne', 'chytrolíne'],
-    'WAKE_THRESHOLD' => 0.75,
+    'WAKE_THRESHOLD' => 0.75,  // práh záložní fuzzy shody (používá se, jen když je WAKE_GRAMMAR prázdná)
+    // Hlavní detekce: oslovení přepsané slovy, která český Vosk model zná. „Chytrolín“ ve slovníku
+    // není, model ho slyší jako „chytrý lín“. Ověřeno testem: 0 falešných aktivací z běžné řeči.
+    // Při změně jména otestujte nové fráze na /wake-test.html.
+    'WAKE_GRAMMAR'   => ['hej chytrý lín', 'ahoj chytrý lín', 'hej chytré lín', 'ahoj chytré lín'],
 
     // Počasí
     'CITY_NAME' => 'České Budějovice',

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test oslovení</title>
+<link rel="stylesheet" href="/assets/css/app.css">
+<link rel="stylesheet" href="/assets/css/wake-test.css">
+</head>
+<body class="wake-test">
+<main class="screen">
+  <header class="topbar">
+    <a class="btn btn-home" href="/">Zpět do aplikace</a>
+    <h1>Test oslovení</h1>
+    <button class="btn primary" id="start" type="button">Spustit mikrofon</button>
+  </header>
+  <div class="wt-grid">
+    <section class="card">
+      <div class="eyebrow">Stav</div>
+      <div class="wt-state" id="state">Vypnuto</div>
+      <div class="eyebrow" style="margin-top:18px">Oslovení</div>
+      <div id="phrases" class="wt-phrases"></div>
+      <div class="eyebrow" style="margin-top:18px">Práh shody <span id="thrVal"></span></div>
+      <input type="range" id="threshold" min="0.4" max="1" step="0.01">
+      <p class="muted wt-note">Práh se tu mění jen pro test. Trvale ho nastavte v adminu → Nastavení.</p>
+    </section>
+    <section class="card">
+      <div class="eyebrow">Živý přepis (Vosk, offline)</div>
+      <div class="wt-transcript" id="transcript">—</div>
+      <div class="eyebrow" style="margin-top:18px">Skóre shody</div>
+      <div class="wt-meter"><i id="bar"></i><b id="thrMark"></b></div>
+      <div class="wt-score"><span id="score">0.00</span> <span class="muted" id="match"></span></div>
+    </section>
+    <section class="card">
+      <div class="eyebrow">Aktivace</div>
+      <div class="wt-count" id="count">0</div>
+      <ol class="wt-log" id="log"></ol>
+    </section>
+  </div>
+</main>
+<script type="module" src="/assets/js/voice/wake-test.js"></script>
+</body>
+</html>

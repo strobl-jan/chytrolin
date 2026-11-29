@@ -11,7 +11,8 @@ declare(strict_types=1);
 const EDITABLE_SETTINGS = [
     'ASSISTANT_NAME' => ['Jméno asistenta', 'text'],
     'WAKE_PHRASES'   => ['Oslovení (každé na nový řádek)', 'phrases'],
-    'WAKE_THRESHOLD' => ['Práh shody oslovení (0–1)', 'float'],
+    'WAKE_GRAMMAR'   => ['Oslovení pro rozpoznávač – slovy, která model zná (každé na nový řádek)', 'phrases'],
+    'WAKE_THRESHOLD' => ['Práh záložní fuzzy shody (0–1)', 'float'],
     'NIGHT_START'    => ['Noční režim od (HH:MM)', 'time'],
     'NIGHT_END'      => ['Noční režim do (HH:MM)', 'time'],
     'CITY_NAME'      => ['Město (název pro zobrazení)', 'text'],
@@ -77,6 +78,7 @@ function client_config(): array
         'assistantName'      => (string) setting('ASSISTANT_NAME'),
         'wakePhrases'        => (array) setting('WAKE_PHRASES'),
         'wakeThreshold'      => (float) setting('WAKE_THRESHOLD'),
+        'wakeGrammar'        => array_values(array_map('strval', (array) (setting('WAKE_GRAMMAR') ?? []))),
         'cityName'           => (string) setting('CITY_NAME'),
         'nightStart'         => (string) setting('NIGHT_START'),
         'nightEnd'           => (string) setting('NIGHT_END'),

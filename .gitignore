@@ -22,3 +22,4 @@ server/public/apk/
 android/chytrolin.properties
 android/.kotlin/
 android/dist/
+server/public/assets/vosk/

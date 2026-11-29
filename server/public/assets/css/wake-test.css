@@ -1,0 +1,14 @@
+.wake-test .wt-grid { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: var(--gap); flex: 1; min-height: 0; }
+.wake-test a.btn { text-decoration: none; }
+.wt-state { font-size: 32px; font-weight: 650; }
+.wt-phrases { font-size: 24px; }
+.wt-note { font-size: 22px; margin-top: 8px; }
+.wake-test input[type=range] { width: 100%; height: 48px; }
+.wt-transcript { font-size: 34px; font-weight: 600; min-height: 140px; line-height: 1.3; }
+.wt-meter { position: relative; height: 22px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.wt-meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--blue); transition: width .1s; }
+.wt-meter i.hit { background: var(--accent); }
+.wt-meter b { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--red); }
+.wt-score { font-size: 28px; font-weight: 650; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.wt-count { font-size: 96px; font-weight: 650; line-height: 1; }
+.wt-log { font-size: 22px; padding-left: 28px; max-height: 420px; overflow: auto; }

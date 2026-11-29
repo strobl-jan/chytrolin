@@ -27,6 +27,9 @@ echo "→ migrace databáze"
 echo "→ složky ve storage"
 mkdir -p "$SERVER_DIR"/storage/{cache,logs,recipes}
 
+echo "→ Vosk (detekce oslovení)"
+"$SERVER_DIR/bin/fetch-vosk.sh" >/dev/null || echo "   POZOR: Vosk se nepodařilo stáhnout – oslovení nebude fungovat, tlačítko Mluvit ano."
+
 echo "→ verze nasazení"
 git rev-parse --short=12 HEAD > "$SERVER_DIR/storage/version.txt"
 echo "   $(cat "$SERVER_DIR/storage/version.txt")"
