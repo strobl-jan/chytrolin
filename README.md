@@ -1,0 +1,53 @@
+# Chytrolín
+
+Domácí kiosk tablet pro mámu: hodiny, svátky, počasí, kalendář s připomínkami, recepty s vařicím
+režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifikace: [`docs/SPEC.md`](docs/SPEC.md).
+
+| Část | Kde | Technologie |
+|---|---|---|
+| Web pro tablet + admin + API | `server/` | PHP 8.2+, MariaDB, čisté HTML/CSS/JS (ES moduly) |
+| Android obal (kiosk) | `android/` | Kotlin, bez knihoven (WebView, device owner, PackageInstaller, TextToSpeech) |
+| Dokumentace | `docs/` | [DEPLOY](docs/DEPLOY.md), [TABLET_SETUP](docs/TABLET_SETUP.md), [SearXNG](docs/searxng/) |
+
+## Stav fází
+1. **Základ** – hotovo: kalendář s připomínkami, počasí, svátky (zákon 245/2000 Sb.), jmeniny (366 dní), recepty, admin, offline režim.
+2. **Android obal** – hotovo: kiosk (lock task), start po zapnutí, mikrofon bez dotazu, heartbeat, tichá aktualizace APK. Sestaveno, lint bez chyb.
+3. **Chytrolín** – hotovo: oslovení offline (Vosk), dotazy přes Gemini s nástroji, potvrzování Ano/Ne (i hlasem), diktování receptu, recept z fotky, vařicí režim hlasem.
+4. **Fotky, zprávy, hledání** – hotovo: synchronizace z Google Disku, dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
+5. **Nouze (ntfy)** – čeká na rozhodnutí.
+
+## Co bylo ověřeno (11/2026)
+- **Open-Meteo**: parametry, WMO kódy, podmínky (nekomerční, < 10 000 volání/den, CC BY 4.0). Pozor: při `timezone`
+  API ignoruje přechod letní/zimní čas → používáme `timeformat=unixtime` a čas převádíme v PHP.
+- **Svátky**: aktuální znění zákona 245/2000 Sb. (13 dnů volna). Velikonoce vlastním algoritmem (otestováno 1990–2100).
+- **Jmeniny**: oficiální kalendář od roku 1989 neexistuje. Tabulka = shoda 3 ze 4 nezávislých zdrojů, kontrola proti Wikipedii.
+- **RSS**: `https://ct24.ceskatelevize.cz/rss`, `https://www.irozhlas.cz/rss/irozhlas`.
+- **Vosk**: `vosk-browser` 0.0.8 (Apache-2.0), model `vosk-model-small-cs-0.4-rhasspy` (MIT, 44 MB).
+- **Gemini**: Interactions API v1 (`generateContent` je už „legacy“), model `gemini-3.8-flash` (free tier, audio + obrázky, function calling).
+- **Google Drive**: service account, JWT RS256 přes `openssl_sign`, `files.list` + `alt=media`.
+- **SearXNG**: `/search?format=json` (formát nutno povolit v settings.yml).
+- **Android**: AGP 9.5.3, Gradle 9.9.3, compileSdk 36, targetSdk 35, minSdk 30.
+
+## Rozhodnutí, která se liší od specifikace (k odsouhlasení)
+- **Detekce oslovení**: fuzzy shoda nad volným přepisem dávala v testu falešné aktivace („chytrý a líný“) a oslovení
+  nechytala. Hlavní detekce je proto **gramatika Vosku**: oslovení přepsané slovy, která model zná („hej chytrý lín“),
+  plus ~150 běžných slov jako „návnady“. V testu 0 falešných aktivací ze 3 vět, oslovení zachyceno. Fuzzy shoda zůstala
+  jako záloha (vypnutá). Fráze jsou v adminu → Nastavení (`WAKE_GRAMMAR`). Testováno syntetickou řečí – **u mámy doladit na `/wake-test.html`**.
+- **Hlas**: Android WebView nemusí umět `speechSynthesis`, proto aplikace čte přes nativní Android TextToSpeech (most),
+  záložně přes prohlížeč. Na tabletu je potřeba stáhnout český hlas (TABLET_SETUP krok 7).
+- **CSP** tabletu povoluje `unsafe-eval` + `wasm-unsafe-eval` + `worker-src blob:` – vyžaduje to Vosk (WASM ve workeru).
+- **Domovská obrazovka**: místo dlaždice „Přidat“ jsou Zprávy; přidání události je v Kalendáři (tlačítko nahoře).
+- **Fotky** na domovské obrazovce jsou v kartě s hodinami (bez textu přes fotku); ťuknutím se spustí prezentace.
+- Připomínky běží bez cronu (tablet se ptá serveru každých 30 s).
+
+## Co musí dodat / udělat Jan
+- [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.
+- [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `DRIVE_*`, `SEARXNG_URL`.
+- [ ] Google Cloud projekt + service account + nasdílená složka (DEPLOY krok 7).
+- [ ] Docker + SearXNG (DEPLOY krok 8), cron (krok 9).
+- [ ] Podpisový keystore pro APK (TABLET_SETUP krok 1) – uschovat, nikdy necommitovat.
+- [ ] Android SDK na dev serveru, `android/chytrolin.properties`, `android/build-release.sh`.
+- [ ] Tablet: tovární reset, **bez Google účtu**, device owner, spárování, český hlas (TABLET_SETUP).
+- [ ] Data: narozeniny do kalendáře, recepty (ručně / z fotky / diktováním), fotky na Disk.
+- [ ] U mámy: doladit oslovení na `/wake-test.html` (10 dotazů z 3 m, falešné aktivace z TV).
+- [ ] Rozhodnout fázi 5 (nouze přes ntfy) a 4 sporné dny jmenin (6. 1., 28. 10., 2. 11., 7. 12.).

@@ -25,7 +25,7 @@ echo "→ migrace databáze"
 "$PHP_BIN" "$SERVER_DIR/bin/migrate.php"
 
 echo "→ složky ve storage"
-mkdir -p "$SERVER_DIR"/storage/{cache,logs,recipes}
+mkdir -p "$SERVER_DIR"/storage/{cache,logs,recipes,photos} "$SERVER_DIR"/public/apk
 
 echo "→ Vosk (detekce oslovení)"
 "$SERVER_DIR/bin/fetch-vosk.sh" >/dev/null || echo "   POZOR: Vosk se nepodařilo stáhnout – oslovení nebude fungovat, tlačítko Mluvit ano."
