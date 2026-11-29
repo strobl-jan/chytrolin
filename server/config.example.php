@@ -42,6 +42,13 @@ return [
     'IDLE_HOME_SECONDS'   => 120,  // po této době nečinnosti návrat domů
     'SCREENSAVER_SECONDS' => 300,  // po této době spořič obrazovky
 
+    // Gemini (Google AI Studio → API key). Volá se jen ze serveru, tablet klíč nikdy nedostane.
+    // Free tier: Google může data použít ke zlepšení služeb – máma o tom ví.
+    // Model ověřen 11/2026: gemini-3.8-flash = stabilní, free tier, vstup audio i obrázky, function calling.
+    'GEMINI_API_KEY' => '',
+    'GEMINI_MODEL'   => 'gemini-3.8-flash',
+    'GEMINI_API_URL' => 'https://generativelanguage.googleapis.com/v1/interactions',
+
     // Skrytý odchod z kiosku pro Jana: 5× ťuknout do levého horního rohu + tento PIN
     'KIOSK_EXIT_PIN' => 'ZMENTE-ME',
 ];

@@ -1,9 +1,10 @@
 // Vařicí režim: jeden krok na obrazovku, obří písmo, displej nezhasíná.
-// Hlasové „další / zpátky / přečti“ se napojí ve fázi 3 přes window.chytrolinCooking.
+// Hlasem „další“ / „zpátky“ / „přečti“ (bez oslovení, rozpoznává se offline v tabletu).
 
 import { h, button, go, icon, topbar, message, scrollable, setChildren } from '../ui.js';
 import { speak, stopSpeaking } from '../speech.js';
 import { loadRecipe } from './recipe.js';
+import { setCookingCommands } from '../assistant.js';
 
 export default {
   keepAwake: true, // žádný návrat domů ani spořič při nečinnosti
@@ -80,6 +81,7 @@ export default {
 
     // Rozhraní pro hlasové ovládání (fáze 3)
     window.chytrolinCooking = { next, prev: () => show(index - 1), read };
+    setCookingCommands(true); // „další“, „zpátky“, „přečti“ – rozpoznává se jen v tabletu
 
     show(0);
 
@@ -89,6 +91,7 @@ export default {
       document.removeEventListener('visibilitychange', onVisibility);
       wakeLock?.release?.().catch(() => {});
       delete window.chytrolinCooking;
+      setCookingCommands(false);
     };
   },
 };

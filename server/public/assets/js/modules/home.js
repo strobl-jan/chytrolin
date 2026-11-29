@@ -2,6 +2,7 @@
 
 import { api } from '../api.js';
 import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp } from '../ui.js';
+import { activate as askAssistant, onStatus as assistantStatus } from '../assistant.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const MAX_EVENTS_PER_DAY = 3;
@@ -12,7 +13,7 @@ export const extraTiles = [];
 function navTile({ label, sub, iconName, tone, onClick, primary = false }) {
   return h('button', { type: 'button', class: `nav-tile tone-${tone}${primary ? ' primary' : ''}`, onclick: onClick },
     h('span', { class: 'bubble' }, icon(iconName, { size: 34 })),
-    h('span', {}, h('div', { class: 'label', text: label }), sub ? h('div', { class: 'sub', text: sub }) : null),
+    h('span', {}, h('div', { class: 'label', text: label }), h('div', { class: 'sub', text: sub || '' })),
   );
 }
 
@@ -32,11 +33,14 @@ export default {
       h('div', { class: 'empty', text: 'Načítám kalendář…' }));
 
     const tiles = [
-      navTile({ label: 'Kalendář', sub: 'Události a narozeniny', iconName: 'calendar', tone: 'blue', onClick: () => go('calendar') }),
-      navTile({ label: 'Recepty', sub: 'Vaření krok za krokem', iconName: 'recipes', tone: 'green', onClick: () => go('recipes') }),
+      navTile({ label: 'Kalendář', sub: 'Události', iconName: 'calendar', tone: 'blue', onClick: () => go('calendar') }),
+      navTile({ label: 'Recepty', sub: 'Krok za krokem', iconName: 'recipes', tone: 'green', onClick: () => go('recipes') }),
       navTile({ label: 'Přidat', sub: 'Novou událost', iconName: 'plus', tone: 'amber', onClick: () => go('event-new') }),
       ...extraTiles.map((t) => navTile(t)),
     ];
+    const talk = navTile({ label: 'Mluvit', sub: '', iconName: 'mic', tone: 'green', primary: true, onClick: () => askAssistant('button') });
+    tiles.push(talk);
+    const unStatus = assistantStatus((text) => { talk.querySelector('.sub').textContent = text; });
     const nav = h('nav', { class: 'home-nav' }, tiles);
     nav.style.setProperty('--nav-cols', String(tiles.length));
 
@@ -72,7 +76,13 @@ export default {
     load();
     const clockTimer = setInterval(tick, 1000);
     const refreshTimer = setInterval(load, REFRESH_MS);
-    return () => { clearInterval(clockTimer); clearInterval(refreshTimer); };
+    window.addEventListener('chytrolin:data-changed', load);
+    return () => {
+      clearInterval(clockTimer);
+      clearInterval(refreshTimer);
+      window.removeEventListener('chytrolin:data-changed', load);
+      unStatus();
+    };
   },
 };
 

@@ -1,0 +1,454 @@
+<?php
+/**
+ * Hlasový asistent: audio dotaz → Gemini (function calling) → odpověď k přečtení nahlas.
+ *
+ * Akce měnící data (add_event, delete_event, save_recipe_draft) se nikdy neprovedou hned:
+ * vytvoří se „čekající akce“ a tablet se zeptá Ano/Ne. Teprve potvrzení ji provede.
+ */
+declare(strict_types=1);
+
+const ASSISTANT_MAX_ROUNDS = 5;
+const ASSISTANT_PENDING_TTL = 300;           // s – na potvrzení je 5 minut
+const ASSISTANT_LOG_RETENTION_DAYS = 30;
+const ASSISTANT_HISTORY_SECONDS = 180;       // navázání na předchozí otázku (doptání)
+const ASSISTANT_MODULES = ['home', 'weather', 'calendar', 'recipes', 'news'];
+const CONFIRM_TOOLS = ['add_event', 'delete_event', 'save_recipe_draft'];
+
+function assistant_system_prompt(): string
+{
+    $name = (string) setting('ASSISTANT_NAME');
+    $now = now();
+    $date = cz_weekday($now) . ' ' . cz_date($now) . ' ' . $now->format('Y') . ', ' . $now->format('G:i');
+    $city = (string) setting('CITY_NAME');
+    return <<<TXT
+Jsi {$name}, hlasový asistent na tabletu v kuchyni. Mluvíš s paní, které je 59 let. Teď je {$date}, místo: {$city}.
+
+Pravidla:
+- Odpovídej česky, vykej, buď laskavý a věcný. Odpověď bude přečtena nahlas: krátce (nejvýš 3 věty), bez odrážek, nadpisů, emoji, markdownu a odkazů.
+- Čísla a časy piš tak, jak se vyslovují v běžné řeči (např. „v půl třetí“ nebo „ve 14:30“ je obojí v pořádku).
+- Když dotazu nerozumíš nebo je nejasný, zeptej se jednou krátkou otázkou.
+- Na počasí, kalendář, recepty, zprávy a hledání na internetu používej nástroje. Nic si nevymýšlej.
+- Přidání nebo smazání události a uložení receptu vždy jen přes nástroj. Nástroj akci připraví a uživatelka ji na displeji potvrdí – v odpovědi se proto zeptej, zda to tak má být (např. „Mám to zapsat?“).
+- Data pro nástroje: datum ve tvaru RRRR-MM-DD, čas HH:MM. „Zítra“, „v pondělí“ apod. přepočítej podle dnešního data.
+- Když chce otevřít nějakou část aplikace (počasí, kalendář, recepty, zprávy), použij open_module.
+- Na zdraví, léky a peníze odpovídej opatrně a doporuč zeptat se lékaře nebo rodiny.
+
+Formát odpovědi – vždy přesně dva řádky:
+PŘEPIS: <doslovně, co uživatelka řekla>
+ODPOVĚĎ: <tvoje odpověď k přečtení>
+TXT;
+}
+
+/** Deklarace nástrojů pro Gemini (formát Interactions API). */
+function assistant_tools(): array
+{
+    $date = ['type' => 'string', 'description' => 'Datum RRRR-MM-DD'];
+    return [
+        ['type' => 'function', 'name' => 'get_weather',
+            'description' => 'Předpověď počasí pro domácí město: aktuální stav a 7 dní dopředu.',
+            'parameters' => ['type' => 'object', 'properties' => new stdClass()]],
+        ['type' => 'function', 'name' => 'list_events',
+            'description' => 'Události v kalendáři v rozsahu dní (včetně narozenin).',
+            'parameters' => ['type' => 'object', 'properties' => ['from' => $date, 'to' => $date], 'required' => ['from', 'to']]],
+        ['type' => 'function', 'name' => 'add_event',
+            'description' => 'Připraví novou událost do kalendáře. Uživatelka ji pak potvrdí na displeji.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'title' => ['type' => 'string', 'description' => 'Krátký název, např. „Doktor“'],
+                'date' => $date,
+                'time' => ['type' => 'string', 'description' => 'Čas HH:MM; vynech u celodenní události'],
+                'all_day' => ['type' => 'boolean'],
+                'remind_minutes' => ['type' => 'integer', 'description' => 'Kolik minut předem připomenout (výchozí 60, u celodenních 0 = v 8:00)'],
+                'yearly' => ['type' => 'boolean', 'description' => 'Opakovat každý rok (narozeniny, výročí)'],
+            ], 'required' => ['title', 'date']]],
+        ['type' => 'function', 'name' => 'delete_event',
+            'description' => 'Připraví smazání události (ID z list_events). Uživatelka potvrdí na displeji.',
+            'parameters' => ['type' => 'object', 'properties' => ['event_id' => ['type' => 'integer']], 'required' => ['event_id']]],
+        ['type' => 'function', 'name' => 'find_recipe',
+            'description' => 'Najde recepty podle názvu nebo suroviny.',
+            'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
+        ['type' => 'function', 'name' => 'open_recipe',
+            'description' => 'Otevře recept na displeji (ID z find_recipe).',
+            'parameters' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer']], 'required' => ['recipe_id']]],
+        ['type' => 'function', 'name' => 'save_recipe_draft',
+            'description' => 'Připraví nadiktovaný recept jako koncept. Uživatelka potvrdí na displeji.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'title' => ['type' => 'string'],
+                'ingredients' => ['type' => 'array', 'items' => ['type' => 'string']],
+                'steps' => ['type' => 'array', 'items' => ['type' => 'string']],
+            ], 'required' => ['title', 'steps']]],
+        ['type' => 'function', 'name' => 'get_news',
+            'description' => 'Aktuální titulky zpráv (ČT24, iROZHLAS).',
+            'parameters' => ['type' => 'object', 'properties' => ['count' => ['type' => 'integer', 'description' => 'Kolik titulků (výchozí 5)']]]],
+        ['type' => 'function', 'name' => 'web_search',
+            'description' => 'Vyhledá na internetu a vrátí krátké výňatky (pro otázky, na které nemáš jistou odpověď).',
+            'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
+        ['type' => 'function', 'name' => 'open_module',
+            'description' => 'Otevře část aplikace na displeji.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'module' => ['type' => 'string', 'enum' => ASSISTANT_MODULES],
+            ], 'required' => ['module']]],
+    ];
+}
+
+/**
+ * Provede jeden nástroj. Vrací [výsledek pro model, akce pro tablet|null].
+ */
+function assistant_run_tool(string $name, array $args, array $device): array
+{
+    switch ($name) {
+        case 'get_weather':
+            $w = weather_get();
+            return [$w ? ['current' => $w['current'], 'days' => $w['daily'], 'city' => $w['city']] : ['error' => 'Počasí není dostupné'], null];
+
+        case 'list_events':
+            $from = DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($args['from'] ?? ''));
+            $to = DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($args['to'] ?? ''));
+            if (!$from || !$to || $to < $from || $from->diff($to)->days > 62) {
+                return [['error' => 'Neplatný rozsah dat (max. 62 dní)'], null];
+            }
+            $items = array_map(static fn ($o) => [
+                'event_id' => $o['event_id'], 'date' => $o['occurrence_date'], 'title' => $o['title'],
+                'time' => $o['time_text'], 'note' => $o['note'], 'yearly' => $o['recurrence'] === 'yearly',
+            ], event_occurrences($from, $to));
+            return [['events' => $items, 'holidays' => array_filter(cz_holidays((int) $from->format('Y')),
+                static fn ($d) => $d >= $from->format('Y-m-d') && $d <= $to->format('Y-m-d'), ARRAY_FILTER_USE_KEY)], null];
+
+        case 'add_event':
+            $allDay = !empty($args['all_day']) || empty($args['time']);
+            $input = [
+                'title' => $args['title'] ?? '',
+                'start_date' => $args['date'] ?? '',
+                'all_day' => $allDay ? 1 : 0,
+                'start_time' => $allDay ? '' : (string) ($args['time'] ?? ''),
+                'recurrence' => !empty($args['yearly']) ? 'yearly' : 'none',
+                'remind_minutes' => array_key_exists('remind_minutes', $args) ? $args['remind_minutes'] : ($allDay ? 0 : 60),
+            ];
+            [$data, $errors] = event_validate($input);
+            if ($errors) {
+                return [['error' => implode(' ', $errors)], null];
+            }
+            $d = new DateTimeImmutable($data['starts_at']);
+            $summary = 'Zapsat do kalendáře: ' . $data['title'] . ', ' . cz_weekday($d) . ' ' . cz_date($d)
+                . ($allDay ? '' : ' v ' . $d->format('G:i')) . ($data['recurrence'] === 'yearly' ? ', každý rok' : '');
+            $token = assistant_pending_create($device, 'add_event', $data, $summary);
+            return [['status' => 'čeká na potvrzení uživatelkou na displeji', 'summary' => $summary],
+                ['type' => 'confirm', 'token' => $token, 'summary' => $summary]];
+
+        case 'delete_event':
+            $event = event_get((int) ($args['event_id'] ?? 0));
+            if (!$event) {
+                return [['error' => 'Událost s tímto ID neexistuje'], null];
+            }
+            $d = new DateTimeImmutable($event['starts_at']);
+            $summary = 'Smazat z kalendáře: ' . $event['title'] . ' (' . cz_date($d) . ')';
+            $token = assistant_pending_create($device, 'delete_event', ['id' => (int) $event['id']], $summary);
+            return [['status' => 'čeká na potvrzení uživatelkou na displeji', 'summary' => $summary],
+                ['type' => 'confirm', 'token' => $token, 'summary' => $summary]];
+
+        case 'find_recipe':
+            $list = recipes_list((string) ($args['query'] ?? ''), null, 1, 5);
+            return [['recipes' => array_map(static fn ($r) => ['recipe_id' => $r['id'], 'title' => $r['title'], 'category' => $r['category']], $list['items'])], null];
+
+        case 'open_recipe':
+            $r = recipe_get((int) ($args['recipe_id'] ?? 0));
+            if (!$r || $r['status'] !== 'published') {
+                return [['error' => 'Recept nenalezen'], null];
+            }
+            return [['status' => 'otevřeno', 'title' => $r['title']], ['type' => 'open', 'route' => 'recipe/' . $r['id']]];
+
+        case 'save_recipe_draft':
+            [$data, $errors] = recipe_validate([
+                'title' => $args['title'] ?? '',
+                'ingredients' => implode("\n", array_map('strval', (array) ($args['ingredients'] ?? []))),
+                'steps' => array_map('strval', (array) ($args['steps'] ?? [])),
+                'status' => 'draft',
+            ]);
+            if ($errors) {
+                return [['error' => implode(' ', $errors)], null];
+            }
+            $summary = 'Uložit recept „' . $data['title'] . '“ jako koncept (' . count(json_decode($data['steps'], true)) . ' kroků)';
+            $token = assistant_pending_create($device, 'save_recipe_draft', $data, $summary);
+            return [['status' => 'čeká na potvrzení uživatelkou na displeji', 'summary' => $summary],
+                ['type' => 'confirm', 'token' => $token, 'summary' => $summary]];
+
+        case 'get_news':
+            if (!function_exists('news_get')) {
+                return [['error' => 'Zprávy nejsou dostupné'], null];
+            }
+            $count = max(1, min(10, (int) ($args['count'] ?? 5)));
+            $news = news_get();
+            return [['headlines' => array_map(static fn ($n) => ['title' => $n['title'], 'source' => $n['source']],
+                array_slice($news['items'] ?? [], 0, $count))], null];
+
+        case 'web_search':
+            if (!function_exists('search_web')) {
+                return [['error' => 'Hledání není dostupné'], null];
+            }
+            return [search_web((string) ($args['query'] ?? '')), null];
+
+        case 'open_module':
+            $module = (string) ($args['module'] ?? '');
+            if (!in_array($module, ASSISTANT_MODULES, true)) {
+                return [['error' => 'Neznámá část aplikace'], null];
+            }
+            return [['status' => 'otevřeno'], ['type' => 'open', 'route' => $module]];
+    }
+    return [['error' => "Neznámý nástroj $name"], null];
+}
+
+// ---------------------------------------------------------------- čekající akce
+
+function assistant_pending_create(array $device, string $tool, array $args, string $summary): string
+{
+    $token = bin2hex(random_bytes(16));
+    db_query('DELETE FROM assistant_pending WHERE expires_at < ?', [db_datetime(now())]);
+    db_query(
+        'INSERT INTO assistant_pending (token, device_id, tool, args, summary, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [$token, $device['id'], $tool, json_encode($args, JSON_UNESCAPED_UNICODE), mb_substr($summary, 0, 500),
+         db_datetime(now()), db_datetime(now()->modify('+' . ASSISTANT_PENDING_TTL . ' seconds'))]
+    );
+    return $token;
+}
+
+/** Provede nebo zruší čekající akci. Vrací text k přečtení. */
+function assistant_pending_resolve(array $device, string $token, bool $yes): string
+{
+    $p = db_one('SELECT * FROM assistant_pending WHERE token = ? AND device_id = ?', [$token, $device['id']]);
+    if (!$p) {
+        return 'Tahle akce už neplatí. Řekněte mi to prosím znovu.';
+    }
+    db_query('DELETE FROM assistant_pending WHERE token = ?', [$token]);
+    if (new DateTimeImmutable($p['expires_at']) < now()) {
+        return 'Potvrzení vypršelo. Řekněte mi to prosím znovu.';
+    }
+    if (!$yes) {
+        assistant_log($device, 'confirm', $p['summary'], 'Zrušeno.', $p['tool'], 'ok');
+        return 'Dobře, nic jsem nezměnil.';
+    }
+    $args = json_decode($p['args'], true) ?: [];
+    switch ($p['tool']) {
+        case 'add_event':
+            event_create($args, 'assistant');
+            $reply = 'Zapsáno do kalendáře.';
+            break;
+        case 'delete_event':
+            event_delete((int) $args['id']);
+            $reply = 'Událost je smazaná.';
+            break;
+        case 'save_recipe_draft':
+            recipe_save($args + ['status' => 'draft'], null, 'dictation');
+            $reply = 'Recept jsem uložil. Jan ho ještě zkontroluje a pak se objeví mezi recepty.';
+            break;
+        default:
+            $reply = 'Tohle neumím provést.';
+    }
+    assistant_log($device, 'confirm', $p['summary'], $reply, $p['tool'], 'ok');
+    return $reply;
+}
+
+// ---------------------------------------------------------------- hlavní běh
+
+/** Text pro uživatelku podle druhu chyby. */
+function assistant_error_text(GeminiException $e): string
+{
+    return match ($e->kind) {
+        'config' => 'Asistent zatím není nastavený. Ostatní funkce fungují normálně.',
+        default => 'Teď mi to nejde, zkuste to prosím za chvíli.',
+    };
+}
+
+/**
+ * Zpracuje hlasový dotaz.
+ * @return array{heard:string, reply:string, actions:array, status:string}
+ */
+function assistant_handle_audio(array $device, string $audio, string $mime, string $screen = 'home'): array
+{
+    $t0 = microtime(true);
+    $tools = assistant_tools();
+    $input = assistant_history($device);
+    $input[] = ['type' => 'user_input', 'content' => [
+        ['type' => 'text', 'text' => 'Hlasový dotaz z tabletu (nahrávka níže). Na displeji je teď: ' . $screen . '.'],
+        ['type' => 'audio', 'data' => base64_encode($audio), 'mime_type' => $mime],
+    ]];
+
+    $actions = [];
+    $usedTools = [];
+    $usage = ['in' => 0, 'out' => 0];
+    try {
+        for ($round = 0; $round < ASSISTANT_MAX_ROUNDS; $round++) {
+            $resp = gemini_interact([
+                'system_instruction' => assistant_system_prompt(),
+                'input' => $input,
+                'tools' => $tools,
+                'generation_config' => ['thinking_level' => 'low'],
+            ]);
+            $u = gemini_usage($resp);
+            $usage['in'] += $u['in'];
+            $usage['out'] += $u['out'];
+            $calls = gemini_function_calls($resp);
+            if (!$calls) {
+                break;
+            }
+            // Bezstavový režim: vrátit modelu jeho kroky přesně jak přišly + výsledky nástrojů
+            foreach ($resp['steps'] ?? [] as $step) {
+                $input[] = $step;
+            }
+            foreach ($calls as $call) {
+                $name = (string) ($call['name'] ?? '');
+                $usedTools[] = $name;
+                [$result, $action] = assistant_run_tool($name, (array) ($call['arguments'] ?? []), $device);
+                if ($action) {
+                    $actions[] = $action;
+                }
+                $input[] = [
+                    'type' => 'function_result',
+                    'name' => $name,
+                    'call_id' => $call['id'] ?? '',
+                    'result' => [['type' => 'text', 'text' => json_encode($result, JSON_UNESCAPED_UNICODE)]],
+                ];
+            }
+        }
+        [$heard, $reply] = assistant_split_output(gemini_output_text($resp ?? []));
+        if ($reply === '') {
+            $reply = 'Promiňte, nerozuměl jsem. Zkuste to prosím ještě jednou.';
+        }
+        assistant_log($device, 'query', $heard, $reply, implode(',', $usedTools), 'ok', null, $t0, $usage);
+        return ['heard' => $heard, 'reply' => $reply, 'actions' => $actions, 'status' => 'ok'];
+    } catch (GeminiException $e) {
+        app_log('warning', 'Asistent: ' . $e->getMessage());
+        $status = $e->kind === 'limit' ? 'limit' : ($e->kind === 'config' ? 'off' : 'error');
+        assistant_log($device, 'query', null, null, implode(',', $usedTools), $status, $e->getMessage(), $t0, $usage);
+        return ['heard' => '', 'reply' => assistant_error_text($e), 'actions' => [], 'status' => $status];
+    }
+}
+
+/** Rozdělí výstup „PŘEPIS: … / ODPOVĚĎ: …“. Když model formát nedodrží, celý text je odpověď. */
+function assistant_split_output(string $text): array
+{
+    $heard = '';
+    $reply = $text;
+    if (preg_match('/P[ŘR]EPIS:\s*(.*?)\s*(?:\n|$)/iu', $text, $m)) {
+        $heard = trim($m[1], " \t\"„“");
+    }
+    if (preg_match('/ODPOV[ĚE]Ď:\s*(.*)$/isu', $text, $m)) {
+        $reply = trim($m[1]);
+    } elseif ($heard !== '') {
+        $reply = trim((string) preg_replace('/P[ŘR]EPIS:.*?(\n|$)/iu', '', $text, 1));
+    }
+    // Pro čtení nahlas pryč s markdownem
+    $reply = trim((string) preg_replace(['/[*_#`>]+/u', '/\s+/u'], ['', ' '], $reply));
+    return [$heard, $reply];
+}
+
+/** Poslední výměny z posledních minut – aby asistent mohl navázat na své doptání. */
+function assistant_history(array $device): array
+{
+    $rows = db_all(
+        "SELECT transcript, reply FROM assistant_log WHERE device_id = ? AND mode = 'query' AND status = 'ok'
+           AND created_at >= ? AND transcript IS NOT NULL AND transcript <> '' ORDER BY id DESC LIMIT 2",
+        [$device['id'], db_datetime(now()->modify('-' . ASSISTANT_HISTORY_SECONDS . ' seconds'))]
+    );
+    $steps = [];
+    foreach (array_reverse($rows) as $r) {
+        $steps[] = ['type' => 'user_input', 'content' => [['type' => 'text', 'text' => $r['transcript']]]];
+        $steps[] = ['type' => 'model_output', 'content' => [['type' => 'text', 'text' => 'PŘEPIS: ' . $r['transcript'] . "\nODPOVĚĎ: " . $r['reply']]]];
+    }
+    return $steps;
+}
+
+/**
+ * Diktování receptu: nahrávka → strukturovaný koncept → čekající akce k potvrzení.
+ * @return array{heard:string, reply:string, actions:array, status:string}
+ */
+function assistant_handle_dictation(array $device, string $audio, string $mime): array
+{
+    $t0 = microtime(true);
+    $prompt = <<<TXT
+V nahrávce paní diktuje recept. Vrať POUZE JSON tohoto tvaru (česky, bez komentářů):
+{"transcript": "doslovný přepis", "title": "název", "ingredients": ["500 g mouky", ...], "steps": ["krok 1", ...], "servings": "4 porce nebo prázdné", "minutes": 60 nebo null}
+Každý krok postupu je jedna samostatná věta nebo dvě. Množství surovin převeď na číslice. Nic si nevymýšlej – co nezaznělo, vynech.
+TXT;
+    try {
+        $resp = gemini_interact([
+            'input' => [['type' => 'user_input', 'content' => [
+                ['type' => 'text', 'text' => $prompt],
+                ['type' => 'audio', 'data' => base64_encode($audio), 'mime_type' => $mime],
+            ]]],
+            'generation_config' => ['thinking_level' => 'low'],
+        ], 90);
+        $json = gemini_parse_json(gemini_output_text($resp));
+        [$data, $errors] = recipe_validate([
+            'title' => $json['title'] ?? '',
+            'ingredients' => implode("\n", array_map('strval', (array) ($json['ingredients'] ?? []))),
+            'steps' => array_map('strval', (array) ($json['steps'] ?? [])),
+            'servings' => $json['servings'] ?? '',
+            'minutes' => $json['minutes'] ?? null,
+            'status' => 'draft',
+        ]);
+        if (!$json || $errors) {
+            assistant_log($device, 'dictation', $json['transcript'] ?? null, null, null, 'error', 'Nepodařilo se rozpoznat recept', $t0, gemini_usage($resp));
+            return ['heard' => (string) ($json['transcript'] ?? ''), 'reply' => 'Recept se mi nepodařilo zachytit celý. Zkuste ho prosím nadiktovat znovu, pomalu a s názvem na začátku.', 'actions' => [], 'status' => 'error'];
+        }
+        $steps = json_decode($data['steps'], true);
+        $summary = 'Uložit recept „' . $data['title'] . '“: ' . count(recipe_lines($data['ingredients'])) . ' surovin, ' . count($steps) . ' kroků';
+        $token = assistant_pending_create($device, 'save_recipe_draft', $data, $summary);
+        $reply = 'Zachytil jsem recept ' . $data['title'] . '. Mám ho uložit?';
+        assistant_log($device, 'dictation', (string) ($json['transcript'] ?? ''), $reply, 'save_recipe_draft', 'ok', null, $t0, gemini_usage($resp));
+        return ['heard' => (string) ($json['transcript'] ?? ''), 'reply' => $reply, 'status' => 'ok',
+            'actions' => [['type' => 'confirm', 'token' => $token, 'summary' => $summary,
+                'preview' => ['title' => $data['title'], 'ingredients' => recipe_lines($data['ingredients']), 'steps' => $steps]]]];
+    } catch (GeminiException $e) {
+        app_log('warning', 'Diktování: ' . $e->getMessage());
+        assistant_log($device, 'dictation', null, null, null, $e->kind === 'limit' ? 'limit' : 'error', $e->getMessage(), $t0);
+        return ['heard' => '', 'reply' => assistant_error_text($e), 'actions' => [], 'status' => 'error'];
+    }
+}
+
+/** Import receptu z fotky papírového receptu (admin). Vrací data pro recipe_save nebo chybu. */
+function assistant_recipe_from_photo(string $imagePath, string $mime): array
+{
+    $prompt = <<<TXT
+Na fotce je papírový recept (může být psaný rukou). Přepiš ho a vrať POUZE JSON:
+{"title": "název", "ingredients": ["…"], "steps": ["…"], "servings": "", "minutes": null}
+Kroky postupu rozděl na krátké samostatné kroky. Co nejde přečíst, vynech – nic si nevymýšlej.
+TXT;
+    $t0 = microtime(true);
+    try {
+        $resp = gemini_interact([
+            'input' => [['type' => 'user_input', 'content' => [
+                ['type' => 'text', 'text' => $prompt],
+                ['type' => 'image', 'data' => base64_encode((string) file_get_contents($imagePath)), 'mime_type' => $mime],
+            ]]],
+        ], 90);
+        $json = gemini_parse_json(gemini_output_text($resp));
+        assistant_log(null, 'photo', $json['title'] ?? null, null, null, $json ? 'ok' : 'error', $json ? null : 'Nečitelná odpověď', $t0, gemini_usage($resp));
+        if (!$json) {
+            return ['error' => 'Recept se z fotky nepodařilo přečíst.'];
+        }
+        return ['data' => $json];
+    } catch (GeminiException $e) {
+        assistant_log(null, 'photo', null, null, null, 'error', $e->getMessage(), $t0);
+        return ['error' => $e->kind === 'config' ? 'Chybí GEMINI_API_KEY v config.php.' : 'Gemini teď neodpovídá: ' . $e->getMessage()];
+    }
+}
+
+// ---------------------------------------------------------------- log
+
+function assistant_log(?array $device, string $mode, ?string $transcript, ?string $reply, ?string $tools, string $status,
+    ?string $error = null, ?float $t0 = null, array $usage = []): void
+{
+    try {
+        db_query(
+            'INSERT INTO assistant_log (device_id, created_at, mode, transcript, reply, tools, status, error, duration_ms, input_tokens, output_tokens)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$device['id'] ?? null, db_datetime(now()), $mode, $transcript, $reply, $tools ?: null, $status,
+             $error ? mb_substr($error, 0, 500) : null, $t0 ? (int) ((microtime(true) - $t0) * 1000) : null,
+             $usage['in'] ?? null, $usage['out'] ?? null]
+        );
+        if (random_int(1, 50) === 1) {
+            db_query('DELETE FROM assistant_log WHERE created_at < ?', [db_datetime(now()->modify('-' . ASSISTANT_LOG_RETENTION_DAYS . ' days'))]);
+        }
+    } catch (Throwable $e) {
+        app_log('error', 'assistant_log: ' . $e->getMessage());
+    }
+}

@@ -7,6 +7,7 @@ import { initReminders, isActive as reminderActive } from './reminders.js';
 import * as saver from './modules/screensaver.js';
 import { bridge } from './bridge.js';
 import { initKioskExit } from './kiosk.js';
+import { initAssistant, isActive as assistantActive } from './assistant.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -70,7 +71,7 @@ initIdle({
   config,
   isHome: () => currentName === 'home',
   goHome: () => go('home'),
-  isBlocked: () => reminderActive(),
+  isBlocked: () => reminderActive() || assistantActive(),
   saver,
 });
 
@@ -103,7 +104,7 @@ async function heartbeat() {
 }
 
 function maybeApplyUpdate() {
-  if (!pendingVersion || reminderActive()) return;
+  if (!pendingVersion || reminderActive() || assistantActive()) return;
   const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
   if (calm) reloadApp(pendingVersion);
 }
@@ -126,6 +127,7 @@ setTimeout(heartbeat, 3000);
 setInterval(heartbeat, HEARTBEAT_MS);
 setInterval(maybeApplyUpdate, 30000);
 initKioskExit();
+initAssistant(config, { screen: () => currentName });
 
 // --------------------------------------------------------------- service worker (offline)
 if ('serviceWorker' in navigator && window.isSecureContext) {

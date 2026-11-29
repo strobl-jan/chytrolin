@@ -135,7 +135,10 @@ export default {
       } catch (e) { /* nevadí */ }
     }
 
+    const onChange = () => load();
+    window.addEventListener('chytrolin:data-changed', onChange);
     await load();
+    return () => window.removeEventListener('chytrolin:data-changed', onChange);
   },
 };
 

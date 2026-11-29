@@ -71,4 +71,21 @@ function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (
 export const api = {
   get: (path, params) => request('GET', path, { params }),
   post: (path, body) => request('POST', path, { body }),
+  /** Odeslání souboru (nahrávka pro asistenta) jako multipart/form-data. */
+  async upload(path, fields) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    let res;
+    try {
+      res = await fetch(`/api/${path}.php`, { method: 'POST', body: form, credentials: 'same-origin', headers: { 'X-Chytrolin': '1' } });
+    } catch (e) {
+      setOffline(true);
+      throw new ApiError('Teď nejsem připojený k internetu. Zkuste to prosím za chvíli.', 0, true);
+    }
+    setOffline(false);
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* nic */ }
+    if (!res.ok) throw new ApiError(data?.error || 'Něco se nepovedlo. Zkuste to prosím znovu.', res.status);
+    return data;
+  },
 };

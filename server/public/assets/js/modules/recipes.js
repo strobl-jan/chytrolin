@@ -2,6 +2,7 @@
 
 import { api } from '../api.js';
 import { h, button, go, icon, topbar, message, plural, setChildren } from '../ui.js';
+import { startDictation } from '../assistant.js';
 
 // Stav seznamu si pamatujeme, ať se máma po návratu z receptu vrátí tam, kde byla
 const state = { q: '', category: null, page: 1 };
@@ -23,7 +24,7 @@ export default {
     const pager = h('div', { class: 'pager' });
 
     root.append(
-      topbar('Recepty'),
+      topbar('Recepty', { extra: [button('Nadiktovat recept', startDictation, { icon: 'mic' })] }),
       h('div', { class: 'recipes-tools' },
         h('div', { class: 'search-box' }, icon('search', { size: 30 }), search),
         button('Hledat', () => doSearch(), { cls: 'primary', icon: 'search' }),

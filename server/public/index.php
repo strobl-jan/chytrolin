@@ -7,7 +7,10 @@ require __DIR__ . '/../src/bootstrap.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+// CSP: jen vlastní skripty. Výjimky kvůli rozpoznávání řeči Vosk (WASM + Emscripten ve Web Workeru z blobu):
+// 'wasm-unsafe-eval', 'unsafe-eval' a worker-src blob:. Riziko je nízké – žádný cizí skript se nenačítá
+// a data se do stránky nikdy nevkládají jako HTML (jen textContent).
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 
 // Párování zařízení
 if (isset($_GET['pair'])) {

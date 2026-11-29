@@ -12,6 +12,33 @@ $form = null;
 if (request_method() === 'POST') {
     csrf_verify();
     $do = (string) ($_POST['do'] ?? 'save');
+    if ($do === 'import_photo') {
+        // Import z fotky papírového receptu přes Gemini → koncept k úpravě
+        $f = $_FILES['photo'] ?? null;
+        $info = $f && ($f['error'] ?? 1) === UPLOAD_ERR_OK ? @getimagesize($f['tmp_name']) : false;
+        if (!$info || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            flash('error', 'Nahrajte fotku receptu (JPG, PNG nebo WebP).');
+            redirect('/admin/recipes.php?action=import');
+        }
+        set_time_limit(120);
+        $res = assistant_recipe_from_photo($f['tmp_name'], $info['mime']);
+        if (isset($res['error'])) {
+            flash('error', $res['error']);
+            redirect('/admin/recipes.php?action=import');
+        }
+        $j = $res['data'];
+        [$data, $errors] = recipe_validate([
+            'title' => $j['title'] ?? 'Recept z fotky',
+            'ingredients' => implode("\n", array_map('strval', (array) ($j['ingredients'] ?? []))),
+            'steps' => array_map('strval', (array) ($j['steps'] ?? [])) ?: ['(doplňte postup)'],
+            'servings' => $j['servings'] ?? '',
+            'minutes' => $j['minutes'] ?? null,
+            'status' => 'draft',
+        ]);
+        $newId = recipe_save($data, null, 'photo');
+        flash('ok', 'Recept načten z fotky jako koncept. Zkontrolujte ho a přepněte na „Zobrazit na tabletu“.');
+        redirect('/admin/recipes.php?action=edit&id=' . $newId);
+    }
     if ($do === 'delete') {
         recipe_delete((int) $_POST['id']);
         flash('ok', 'Recept smazán.');
@@ -67,7 +94,20 @@ $categories = recipe_categories();
 
 admin_header('Recepty', $admin);
 
-if ($action === 'new' || $action === 'edit'):
+if ($action === 'import'):
+?>
+<h1>Recept z fotky</h1>
+<form method="post" enctype="multipart/form-data" class="card">
+  <?= csrf_field() ?><input type="hidden" name="do" value="import_photo">
+  <p>Vyfoťte papírový recept (i rukou psaný). Gemini ho přepíše na název, suroviny a kroky
+  a uloží jako <strong>koncept</strong> – na tabletu se objeví, až ho zkontrolujete a zveřejníte.</p>
+  <label for="photo">Fotka receptu</label>
+  <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" required>
+  <div class="hint">Zpracování trvá obvykle 10–30 sekund. <?= gemini_enabled() ? '' : '<strong>Pozor: v config.php chybí GEMINI_API_KEY.</strong>' ?></div>
+  <div class="form-actions"><button class="btn" type="submit">Načíst recept</button>
+    <a class="btn secondary" href="/admin/recipes.php">Zpět</a></div>
+</form>
+<?php elseif ($action === 'new' || $action === 'edit'):
     $f = static fn (string $k) => e($form[$k] ?? '');
 ?>
 <h1><?= $action === 'edit' ? 'Upravit recept' : 'Nový recept' ?></h1>
@@ -149,10 +189,11 @@ if ($action === 'new' || $action === 'edit'):
 <h1>Recepty</h1>
 <form class="filters" method="get">
   <a class="btn" href="/admin/recipes.php?action=new">+ Nový recept</a>
+  <a class="btn secondary" href="/admin/recipes.php?action=import">Z fotky</a>
   <input type="search" name="q" value="<?= e($q) ?>" placeholder="Hledat…">
   <button class="btn secondary" type="submit">Hledat</button>
 </form>
-<p class="muted">Import receptu z fotky a diktování přibudou ve fázi 3 (Gemini).</p>
+<p class="muted">Nadiktované recepty (z tabletu) a recepty z fotky se ukládají jako koncepty – zveřejněte je po kontrole.</p>
 <?php if (!$list['items']): ?>
   <p class="muted">Žádné recepty.</p>
 <?php else: ?>

@@ -36,4 +36,6 @@ require_once __DIR__ . '/recipes.php';
 require_once __DIR__ . '/images.php';
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/apk.php';
+require_once __DIR__ . '/gemini.php';
+require_once __DIR__ . '/assistant.php';
 require_once __DIR__ . '/admin_ui.php';
