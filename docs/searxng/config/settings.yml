@@ -1,0 +1,22 @@
+# Minimální nastavení SearXNG pro Chytrolín. Výchozí hodnoty se doplní z vestavěného settings.yml.
+use_default_settings: true
+
+general:
+  instance_name: "Chytrolín hledání"
+
+server:
+  # Vygenerujte: openssl rand -hex 32   (a NEcommitujte vyplněnou hodnotu)
+  secret_key: "ZMENTE-ME"
+  limiter: false          # jen lokální přístup ze serveru, omezovač není potřeba
+  image_proxy: false
+
+search:
+  safe_search: 1
+  default_lang: "cs"
+  autocomplete: ""
+  formats:
+    - html
+    - json                # nutné pro /search?format=json (ověřeno v dokumentaci)
+
+ui:
+  default_locale: "cs"

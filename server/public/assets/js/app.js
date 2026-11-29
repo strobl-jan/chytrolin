@@ -15,6 +15,7 @@ import eventForm from './modules/event-form.js';
 import recipes from './modules/recipes.js';
 import recipe from './modules/recipe.js';
 import cooking from './modules/cooking.js';
+import news from './modules/news.js';
 
 const config = JSON.parse(document.getElementById('app-config').textContent);
 const screen = document.getElementById('screen');
@@ -27,6 +28,7 @@ const routes = {
   recipes,
   recipe,
   cook: cooking,
+  news,
 };
 
 let currentName = null;

@@ -41,6 +41,7 @@ const SHELL_FILES = [
   '/assets/js/modules/recipe.js',
   '/assets/js/modules/cooking.js',
   '/assets/js/modules/screensaver.js',
+  '/assets/js/modules/news.js',
   ...['sun', 'moon', 'partly-day', 'partly-night', 'cloudy', 'fog', 'drizzle', 'rain',
       'freezing', 'snow', 'showers', 'thunder'].map((n) => `/assets/icons/weather/${n}.svg`),
 ];

@@ -1,0 +1,18 @@
+# SearXNG pro Chytrolín – hledání na internetu pro asistenta.
+# Poslouchá JEN na 127.0.0.1 (není dostupný zvenku). Spuštění: docker compose up -d
+# Podle oficiální dokumentace (docs.searxng.org → Installation container), zjednodušeno na jednu službu.
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8888:8080"
+    volumes:
+      - ./config/:/etc/searxng/
+      - ./data/:/var/cache/searxng/
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"

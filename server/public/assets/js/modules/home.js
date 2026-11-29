@@ -3,6 +3,10 @@
 import { api } from '../api.js';
 import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp } from '../ui.js';
 import { activate as askAssistant, onStatus as assistantStatus } from '../assistant.js';
+import * as saver from './screensaver.js';
+
+const showPhotos = () => saver.show('day');
+const PHOTO_MS = 9000;
 
 const REFRESH_MS = 5 * 60 * 1000;
 const MAX_EVENTS_PER_DAY = 3;
@@ -24,7 +28,9 @@ export default {
     const holidayEl = h('div', { class: 'holiday-chip', hidden: true });
     const namedayEl = h('div', { class: 'nameday' });
     const nextEl = h('div', { class: 'next-up', hidden: true });
-    const clockCard = h('section', { class: 'card home-clock' }, timeEl, dateEl, holidayEl, nextEl, namedayEl);
+    const photoFrame = h('div', { class: 'photo-frame', hidden: true, role: 'button', 'aria-label': 'Fotky', onclick: () => showPhotos() });
+    const photoCaption = h('div', { class: 'photo-caption' });
+    const clockCard = h('section', { class: 'card home-clock' }, timeEl, dateEl, holidayEl, nextEl, photoFrame, namedayEl);
     let todayEvents = [];
 
     const weatherCard = h('section', { class: 'card home-weather', role: 'button', 'aria-label': 'Počasí', onclick: () => go('weather') },
@@ -35,7 +41,7 @@ export default {
     const tiles = [
       navTile({ label: 'Kalendář', sub: 'Události', iconName: 'calendar', tone: 'blue', onClick: () => go('calendar') }),
       navTile({ label: 'Recepty', sub: 'Krok za krokem', iconName: 'recipes', tone: 'green', onClick: () => go('recipes') }),
-      navTile({ label: 'Přidat', sub: 'Novou událost', iconName: 'plus', tone: 'amber', onClick: () => go('event-new') }),
+      navTile({ label: 'Zprávy', sub: 'ČT24, iROZHLAS', iconName: 'news', tone: 'red', onClick: () => go('news') }),
       ...extraTiles.map((t) => navTile(t)),
     ];
     const talk = navTile({ label: 'Mluvit', sub: '', iconName: 'mic', tone: 'green', primary: true, onClick: () => askAssistant('button') });
@@ -72,6 +78,7 @@ export default {
       }
     };
 
+    const slides = startPhotoFrame(photoFrame, photoCaption, nextEl);
     tick();
     load();
     const clockTimer = setInterval(tick, 1000);
@@ -82,6 +89,7 @@ export default {
       clearInterval(refreshTimer);
       window.removeEventListener('chytrolin:data-changed', load);
       unStatus();
+      slides.stop();
     };
   },
 };
@@ -157,10 +165,51 @@ function renderNext(events, el) {
     .find((e) => e.at > now);
   if (!next) { el.hidden = true; return; }
   const mins = Math.round((next.at - now) / 60000);
-  const rel = mins < 60 ? `za ${mins} min` : `za ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
+  const rel = mins < 60 ? ` · za ${mins} min` : mins < 180 ? ` · za ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}` : '';
   el.hidden = false;
   setChildren(el,
-    h('div', { class: 'when', text: `Další v ${next.time_text.split('–')[0]} · ${rel}` }),
+    h('div', { class: 'when', text: `Další v ${next.time_text.split('–')[0]}${rel}` }),
     h('div', { class: 'what', text: next.title }),
   );
+}
+
+/** Dlaždice s rodinnými fotkami (prolínání). Bez fotek zůstane skrytá a místo ní je „Další událost“. */
+function startPhotoFrame(frame, caption, nextEl) {
+  const layers = [h('div', { class: 'pf-layer' }), h('div', { class: 'pf-layer' })];
+  frame.append(...layers, caption);
+  let photos = [];
+  let i = 0;
+  let active = 0;
+  let timer = null;
+  let stopped = false;
+
+  const step = () => {
+    if (!photos.length) return;
+    const p = photos[i++ % photos.length];
+    const img = new Image();
+    img.onload = () => {
+      if (stopped) return;
+      const next = layers[1 - active];
+      next.style.backgroundImage = `url("${p.thumb}")`;
+      next.classList.add('visible');
+      layers[active].classList.remove('visible');
+      active = 1 - active;
+      caption.textContent = p.is_new ? `Nová fotka od ${p.uploader || 'rodiny'}` : '';
+      caption.hidden = !p.is_new;
+    };
+    img.src = p.thumb;
+  };
+
+  api.get('photos').then((res) => {
+    photos = res.photos || [];
+    if (stopped || !photos.length) return;
+    // Nové fotky (24 h) první
+    photos.sort((a, b) => Number(b.is_new) - Number(a.is_new));
+    frame.hidden = false;
+    nextEl.classList.add('compact');
+    step();
+    timer = setInterval(step, PHOTO_MS);
+  }).catch(() => {});
+
+  return { stop() { stopped = true; clearInterval(timer); } };
 }

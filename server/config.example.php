@@ -49,6 +49,14 @@ return [
     'GEMINI_MODEL'   => 'gemini-3.8-flash',
     'GEMINI_API_URL' => 'https://generativelanguage.googleapis.com/v1/interactions',
 
+    // Fotky z Google Disku: service account (JSON klíč MIMO public/ a mimo git, např. /etc/chytrolin/drive.json)
+    // a ID sdílené složky (z adresy https://drive.google.com/drive/folders/<ID>). Složku nasdílejte na e-mail service accountu.
+    'DRIVE_KEY_FILE'  => '/etc/chytrolin/drive-service-account.json',
+    'DRIVE_FOLDER_ID' => '',
+
+    // SearXNG (Docker, jen na localhostu – viz docs/searxng/)
+    'SEARXNG_URL' => 'http://127.0.0.1:8888',
+
     // Skrytý odchod z kiosku pro Jana: 5× ťuknout do levého horního rohu + tento PIN
     'KIOSK_EXIT_PIN' => 'ZMENTE-ME',
 ];
