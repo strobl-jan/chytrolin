@@ -384,8 +384,8 @@ img { display: block; max-width: 100%; }
 .dialog.sheet .actions { justify-content: flex-end; }
 
 /* Scéna Chytrolína (asistent, připomínka): avatar vlevo, text vpravo – plná plocha, žádný dialog v dialogu */
-.stage { position: fixed; inset: 0; z-index: 105; background: var(--bg); display: grid; grid-template-columns: 440px minmax(0, 1fr); align-items: center; gap: 24px; padding: 40px 56px 40px 32px; }
-.stage .avatar-canvas { width: 420px; height: 420px; }
+.stage { position: fixed; inset: 0; z-index: 105; background: var(--bg); display: grid; grid-template-columns: 390px minmax(0, 1fr); align-items: center; gap: 24px; padding: 40px 48px 40px 24px; }
+.stage .avatar-canvas { width: 380px; height: 380px; }
 .stage-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .stage-kicker { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--signal-text); }
 .stage-title { font-family: var(--font-display); font-size: 52px; font-weight: 600; line-height: 1.08; letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -395,8 +395,8 @@ img { display: block; max-width: 100%; }
 .stage-when { font-size: 36px; font-weight: 700; color: var(--signal-text); }
 .stage-note { font-size: 28px; color: var(--ink-2); }
 .stage-extra:empty { display: none; }
-.stage .actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; }
-.stage .actions .btn { min-width: 200px; min-height: 104px; font-size: 28px; padding: 0 26px; }
+.stage .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; }
+.stage .actions .btn { min-width: 0; min-height: 104px; font-size: 28px; padding: 0 28px; }
 .stage .actions .btn.wide { min-width: 260px; }
 .as-summary { font-size: 28px; font-weight: 700; background: var(--signal-soft); padding: 16px 22px; border-radius: var(--r); }
 .as-preview { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 22px; max-height: 300px; overflow: auto; }
