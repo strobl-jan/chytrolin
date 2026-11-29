@@ -1,0 +1,14 @@
+# Zkopírujte na android/chytrolin.properties (je v .gitignore) a vyplňte.
+# Adresa webu (bez lomítka na konci). Aplikace načítá jen tuto doménu.
+baseUrl=https://chytrolin.example.cz
+
+# Verze – při každém vydání zvyšte versionCode
+versionCode=1
+versionName=1.0.0
+
+# Podepisovací klíč pro release build. Keystore NIKDY necommitovat a nikdy neměnit,
+# jinak tablet aktualizaci odmítne. Vytvoření: viz docs/TABLET_SETUP.md
+storeFile=/home/jan/keys/chytrolin.jks
+storePassword=
+keyAlias=chytrolin
+keyPassword=

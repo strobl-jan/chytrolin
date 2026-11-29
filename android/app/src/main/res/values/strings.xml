@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chytrolín</string>
+    <string name="connecting">Připojuji…</string>
+    <string name="connecting_detail">Čekám na internet. Aplikace se načte sama.</string>
+</resources>

@@ -19,3 +19,6 @@ android/local.properties
 
 # Vydání APK (nahrává se přes admin)
 server/public/apk/
+android/chytrolin.properties
+android/.kotlin/
+android/dist/

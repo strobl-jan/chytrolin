@@ -16,7 +16,14 @@ if ('speechSynthesis' in window) {
 }
 
 export function canSpeak() {
-  return Boolean(window.ChytrolinBridge?.speak) || 'speechSynthesis' in window;
+  try { if (window.ChytrolinBridge?.isTtsReady?.()) return true; } catch (e) { /* nic */ }
+  return 'speechSynthesis' in window && Boolean(czVoice);
+}
+
+/** Mluví zrovna asistent? (během mluvení se pozastaví detekce oslovení) */
+export function isSpeaking() {
+  try { if (window.ChytrolinBridge?.isSpeaking?.()) return true; } catch (e) { /* nic */ }
+  return 'speechSynthesis' in window && window.speechSynthesis.speaking;
 }
 
 /** Přečte text nahlas. Vrací Promise, která se splní po dočtení (nebo hned, když to nejde). */
@@ -24,8 +31,17 @@ export function speak(text) {
   if (!text) return Promise.resolve();
   const bridge = window.ChytrolinBridge;
   if (bridge?.speak) {
-    try { bridge.speak(String(text)); } catch (e) { /* most nedostupný */ }
-    return Promise.resolve();
+    let started = false;
+    try { started = bridge.speak(String(text)); } catch (e) { /* most nedostupný */ }
+    if (started) {
+      // Nativní hlas (Android TextToSpeech) dá vědět voláním window.chytrolinTtsDone()
+      return new Promise((resolve) => {
+        const done = () => { clearTimeout(guard); window.chytrolinTtsDone = null; resolve(); };
+        const guard = setTimeout(done, 60000);
+        window.chytrolinTtsDone = done;
+      });
+    }
+    // Čeština v Android TTS chybí → zkusíme hlas prohlížeče
   }
   if (!('speechSynthesis' in window)) return Promise.resolve();
   return new Promise((resolve) => {
