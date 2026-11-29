@@ -1,0 +1,86 @@
+<?php
+/**
+ * Nastavení: výchozí hodnoty z config.php, přepsatelné v adminu (tabulka settings).
+ */
+declare(strict_types=1);
+
+/**
+ * Nastavení editovatelná v adminu: klíč => [popisek, typ].
+ * Typy: text, phrases (seznam po řádcích), float, time, coord.
+ */
+const EDITABLE_SETTINGS = [
+    'ASSISTANT_NAME' => ['Jméno asistenta', 'text'],
+    'WAKE_PHRASES'   => ['Oslovení (každé na nový řádek)', 'phrases'],
+    'WAKE_THRESHOLD' => ['Práh shody oslovení (0–1)', 'float'],
+    'NIGHT_START'    => ['Noční režim od (HH:MM)', 'time'],
+    'NIGHT_END'      => ['Noční režim do (HH:MM)', 'time'],
+    'CITY_NAME'      => ['Město (název pro zobrazení)', 'text'],
+    'LATITUDE'       => ['Zeměpisná šířka', 'coord'],
+    'LONGITUDE'      => ['Zeměpisná délka', 'coord'],
+];
+
+function setting(string $key): mixed
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        try {
+            foreach (db_all('SELECT name, value FROM settings') as $row) {
+                $cache[$row['name']] = json_decode($row['value'], true);
+            }
+        } catch (Throwable $e) {
+            // Bez DB jedeme na hodnotách z configu
+            app_log('warning', 'Nelze načíst nastavení: ' . $e->getMessage());
+        }
+    }
+    return array_key_exists($key, $cache) ? $cache[$key] : config($key);
+}
+
+function setting_save(string $key, mixed $value): void
+{
+    db_query(
+        'INSERT INTO settings (name, value, updated_at) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE value = VALUES(value), updated_at = VALUES(updated_at)',
+        [$key, json_encode($value, JSON_UNESCAPED_UNICODE), db_datetime(now())]
+    );
+}
+
+/**
+ * Ověří a převede hodnotu z formuláře. Vrací [hodnota, chyba|null].
+ */
+function setting_parse(string $key, string $raw): array
+{
+    $type = EDITABLE_SETTINGS[$key][1] ?? 'text';
+    $raw = trim($raw);
+    switch ($type) {
+        case 'phrases':
+            $list = array_values(array_filter(array_map('trim', preg_split('/\R/u', $raw) ?: [])));
+            return $list ? [$list, null] : [null, 'Zadejte aspoň jedno oslovení.'];
+        case 'float':
+            $v = filter_var(str_replace(',', '.', $raw), FILTER_VALIDATE_FLOAT);
+            return ($v !== false && $v >= 0 && $v <= 1) ? [$v, null] : [null, 'Práh musí být číslo 0–1.'];
+        case 'coord':
+            $v = filter_var(str_replace(',', '.', $raw), FILTER_VALIDATE_FLOAT);
+            return ($v !== false && abs($v) <= 180) ? [$v, null] : [null, 'Neplatná souřadnice.'];
+        case 'time':
+            return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $raw) ? [$raw, null] : [null, 'Čas zadejte jako HH:MM.'];
+        default:
+            return $raw !== '' && mb_strlen($raw) <= 100 ? [$raw, null] : [null, 'Hodnota nesmí být prázdná.'];
+    }
+}
+
+/** Konfigurace předávaná tabletu (nic tajného!). */
+function client_config(): array
+{
+    return [
+        'version'            => app_version(),
+        'assistantName'      => (string) setting('ASSISTANT_NAME'),
+        'wakePhrases'        => (array) setting('WAKE_PHRASES'),
+        'wakeThreshold'      => (float) setting('WAKE_THRESHOLD'),
+        'cityName'           => (string) setting('CITY_NAME'),
+        'nightStart'         => (string) setting('NIGHT_START'),
+        'nightEnd'           => (string) setting('NIGHT_END'),
+        'idleHomeSeconds'    => (int) config('IDLE_HOME_SECONDS', 120),
+        'screensaverSeconds' => (int) config('SCREENSAVER_SECONDS', 300),
+    ];
+}

@@ -1,0 +1,15 @@
+# Apache / LiteSpeed
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
+# Service worker se nesmí cachovat (jinak by se aktualizace nedostaly na tablet)
+<Files "sw.js">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+    Header set Service-Worker-Allowed "/"
+  </IfModule>
+</Files>

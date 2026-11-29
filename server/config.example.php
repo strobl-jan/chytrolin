@@ -1,0 +1,40 @@
+<?php
+/**
+ * Konfigurace Chytrolína.
+ *
+ * Zkopírujte tento soubor na `server/config.php` a vyplňte hodnoty.
+ * Soubor config.php se NIKDY necommituje (je v .gitignore).
+ *
+ * Část hodnot (jméno asistenta, oslovení, noční režim, město) jde přepsat
+ * v administraci – uložené nastavení v databázi má přednost před tímto souborem.
+ */
+return [
+    // Databáze (MariaDB)
+    'DB_DSN'  => 'mysql:host=localhost;dbname=chytrolin;charset=utf8mb4',
+    'DB_USER' => 'chytrolin',
+    'DB_PASS' => 'ZMENTE-ME',
+
+    // Veřejná adresa aplikace bez lomítka na konci (použije se v párovacím odkazu)
+    'BASE_URL' => 'https://chytrolin.example.cz',
+
+    // Složka pro fotky, cache a logy (mimo public/)
+    'STORAGE_DIR' => __DIR__ . '/storage',
+
+    'TIMEZONE' => 'Europe/Prague',
+
+    // Asistent – jméno a oslovení (pracovní, dají se změnit i v adminu)
+    'ASSISTANT_NAME' => 'Chytrolín',
+    'WAKE_PHRASES'   => ['hej chytrolíne', 'ahoj chytrolíne', 'chytrolíne'],
+    'WAKE_THRESHOLD' => 0.75,
+
+    // Počasí
+    'CITY_NAME' => 'České Budějovice',
+    'LATITUDE'  => 48.9745,
+    'LONGITUDE' => 14.4743,
+
+    // Chování tabletu
+    'NIGHT_START'         => '22:00',
+    'NIGHT_END'           => '06:00',
+    'IDLE_HOME_SECONDS'   => 120,  // po této době nečinnosti návrat domů
+    'SCREENSAVER_SECONDS' => 300,  // po této době spořič obrazovky
+];
