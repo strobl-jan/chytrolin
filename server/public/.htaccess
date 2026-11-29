@@ -13,3 +13,10 @@ DirectoryIndex index.php
     Header set Service-Worker-Allowed "/"
   </IfModule>
 </Files>
+
+# PHP-FPM/LSAPI jinak nemusí předat hlavičku Authorization (token zařízení z Android aplikace)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
