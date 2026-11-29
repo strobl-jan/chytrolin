@@ -548,3 +548,11 @@ img { display: block; max-width: 100%; }
 .pair-screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px; text-align: center; }
 .pair-screen h1 { font-size: 44px; }
 .pair-screen p { font-size: 26px; color: var(--ink-2); max-width: 760px; }
+
+/* ------------------------------------------------------------ servisní PIN */
+.pin-dialog { max-width: 520px; gap: 18px; }
+.pin-dots { display: flex; gap: 14px; justify-content: center; min-height: 22px; }
+.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.pin-dots i.on { background: var(--ink); border-color: var(--ink); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 110px); gap: 12px; }
+.pin-pad .btn { min-height: 84px; font-size: 32px; }

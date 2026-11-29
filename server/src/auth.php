@@ -142,6 +142,22 @@ function login_locked_seconds(): int
     return max(0, (int) $data['last'] + LOGIN_LOCK_SECONDS - time());
 }
 
+/** Zaznamená neúspěšný pokus (přihlášení nebo PIN) a chvíli počká. */
+function login_register_failure(string $what): void
+{
+    $file = login_throttle_file();
+    $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+    $fails = (time() - (int) ($data['last'] ?? 0) > LOGIN_LOCK_SECONDS) ? 0 : (int) ($data['fails'] ?? 0);
+    file_put_contents($file, json_encode(['fails' => $fails + 1, 'last' => time()]), LOCK_EX);
+    app_log('warning', 'Neúspěšný pokus', ['what' => $what, 'ip' => client_ip()]);
+    usleep(500_000);
+}
+
+function login_reset_failures(): void
+{
+    @unlink(login_throttle_file());
+}
+
 /** Vrací null při úspěchu, jinak chybovou hlášku. */
 function admin_attempt_login(string $username, string $password): ?string
 {
@@ -150,19 +166,14 @@ function admin_attempt_login(string $username, string $password): ?string
     }
     $user = db_one('SELECT * FROM admin_users WHERE username = ?', [$username]);
     if (!$user || !password_verify($password, $user['password_hash'])) {
-        $file = login_throttle_file();
-        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
-        $fails = (time() - (int) ($data['last'] ?? 0) > LOGIN_LOCK_SECONDS) ? 0 : (int) ($data['fails'] ?? 0);
-        file_put_contents($file, json_encode(['fails' => $fails + 1, 'last' => time()]), LOCK_EX);
-        app_log('warning', 'Neúspěšné přihlášení', ['user' => $username, 'ip' => client_ip()]);
-        usleep(500_000);
+        login_register_failure('admin:' . $username);
         return 'Špatné jméno nebo heslo.';
     }
     if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
         db_query('UPDATE admin_users SET password_hash = ? WHERE id = ?',
             [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
     }
-    @unlink(login_throttle_file());
+    login_reset_failures();
     admin_session_start();
     session_regenerate_id(true);
     $_SESSION['admin_id'] = (int) $user['id'];

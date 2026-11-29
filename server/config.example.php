@@ -37,4 +37,7 @@ return [
     'NIGHT_END'           => '06:00',
     'IDLE_HOME_SECONDS'   => 120,  // po této době nečinnosti návrat domů
     'SCREENSAVER_SECONDS' => 300,  // po této době spořič obrazovky
+
+    // Skrytý odchod z kiosku pro Jana: 5× ťuknout do levého horního rohu + tento PIN
+    'KIOSK_EXIT_PIN' => 'ZMENTE-ME',
 ];

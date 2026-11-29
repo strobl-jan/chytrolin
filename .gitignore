@@ -16,3 +16,6 @@ android/app/build/
 android/local.properties
 
 .DS_Store
+
+# Vydání APK (nahrává se přes admin)
+server/public/apk/

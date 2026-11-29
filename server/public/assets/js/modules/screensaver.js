@@ -4,6 +4,7 @@
 import { api } from '../api.js';
 import { h, czDayLong, hhmm, setChildren } from '../ui.js';
 import { markActivity } from '../idle.js';
+import { bridge } from '../bridge.js';
 
 const PHOTO_SECONDS = 12;
 const PHOTOS_REFRESH_MS = 15 * 60 * 1000;
@@ -81,6 +82,7 @@ export async function show(mode = 'day') {
   currentMode = mode;
   el.classList.toggle('night', mode === 'night');
   el.hidden = false;
+  bridge.setBrightness(mode === 'night' ? 0.03 : -1); // v noci ztlumit displej
   tick();
   clearInterval(clockTimer);
   clockTimer = setInterval(tick, 10000);
@@ -93,6 +95,7 @@ export async function show(mode = 'day') {
 }
 
 export function hide() {
+  if (currentMode === 'night') bridge.setBrightness(-1);
   currentMode = null;
   el.hidden = true;
   clearInterval(clockTimer);

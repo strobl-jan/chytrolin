@@ -19,6 +19,8 @@ const SHELL_FILES = [
   '/assets/js/api.js',
   '/assets/js/ui.js',
   '/assets/js/icons.js',
+  '/assets/js/bridge.js',
+  '/assets/js/kiosk.js',
   '/assets/fonts/inter-latin.woff2',
   '/assets/fonts/inter-latin-ext.woff2',
   '/assets/js/idle.js',
@@ -69,6 +71,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/api/')) {
     if (url.pathname === '/api/version.php') return; // vždy jen ze sítě
+    if (url.pathname === '/api/recipe_photo.php' || url.pathname === '/api/photo.php') return; // obrázky řeší HTTP cache
     event.respondWith(apiNetworkFirst(req));
     return;
   }

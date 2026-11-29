@@ -20,6 +20,9 @@ if (request_method() === 'POST') {
     } elseif ($do === 'reload') {
         db_query("UPDATE devices SET pending_action = 'reload' WHERE id = ?", [$deviceId]);
         flash('ok', 'Tablet se obnoví při další kontrole (do 5 minut).');
+    } elseif ($do === 'update_apk') {
+        db_query("UPDATE devices SET pending_action = 'update_apk' WHERE id = ?", [$deviceId]);
+        flash('ok', 'Tablet zkontroluje aktualizaci APK do 5 minut.');
     } elseif ($do === 'reload_all') {
         db_query("UPDATE devices SET pending_action = 'reload'");
         flash('ok', 'Všechna zařízení se obnoví do 5 minut.');
@@ -44,7 +47,8 @@ admin_header('Zařízení', $admin);
 <div class="card">
   <strong>Zařízení přidáno.</strong> Otevřete na tabletu tento odkaz (zobrazuje se jen teď):
   <p class="token"><?= e($url) ?></p>
-  <p class="hint">Pro Android aplikaci (fáze 2) se použije stejný token: <code><?= e($newToken) ?></code></p>
+  <p class="hint">Do Android aplikace se token předá při instalaci (viz docs/TABLET_SETUP.md):<br>
+  <code>adb shell am start -n cz.vaswebar.chytrolin/.MainActivity --es pair <?= e($newToken) ?></code></p>
 </div>
 <?php endif; ?>
 
@@ -57,10 +61,12 @@ admin_header('Zařízení', $admin);
     <td><?= e(ago($d['last_seen_at'])) ?></td>
     <td class="muted"><?= e($d['last_ip'] ?? '—') ?></td>
     <td><?= $d['battery_pct'] === null ? '—' : e($d['battery_pct']) . ' %' . ($d['is_charging'] ? ' ⚡' : '') ?></td>
-    <td><?= e($d['web_version'] ?? '—') ?> / <?= e($d['apk_version'] ?? '—') ?><?= $d['pending_action'] ? '<br><span class="badge warn">čeká: ' . e($d['pending_action']) . '</span>' : '' ?></td>
+    <td><?= e($d['web_version'] ?? '—') ?> / <?= e($d['apk_version'] ?? '—') ?><?= $d['apk_version_code'] ? ' (' . (int) $d['apk_version_code'] . ')' : '' ?><?= $d['pending_action'] ? '<br><span class="badge warn">čeká: ' . e($d['pending_action']) . '</span>' : '' ?></td>
     <td class="actions">
       <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="reload"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
         <button class="btn small" type="submit">Obnovit tablet</button></form>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="update_apk"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
+        <button class="btn small secondary" type="submit">Aktualizovat APK</button></form>
       <form method="post" data-confirm="Smazat zařízení „<?= e($d['name']) ?>“? Tablet bude potřeba spárovat znovu.">
         <?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
         <button class="btn small danger" type="submit">Smazat</button></form>
@@ -70,7 +76,7 @@ admin_header('Zařízení', $admin);
 </table></div>
 <p class="actions">
   <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="reload_all"><button class="btn secondary" type="submit">Obnovit všechna zařízení</button></form>
-  <span class="muted">Aktuální verze webu: <?= e(app_version()) ?> · Aktualizace APK přibude ve fázi 2.</span>
+  <span class="muted">Aktuální verze webu: <?= e(app_version()) ?> · <a href="/admin/apk.php">Vydání aplikace</a></span>
 </p>
 <?php else: ?>
 <p class="muted">Zatím žádné zařízení.</p>

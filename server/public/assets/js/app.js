@@ -5,6 +5,8 @@ import { go } from './ui.js';
 import { initIdle, idleSeconds, setKeepAwake } from './idle.js';
 import { initReminders, isActive as reminderActive } from './reminders.js';
 import * as saver from './modules/screensaver.js';
+import { bridge } from './bridge.js';
+import { initKioskExit } from './kiosk.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -77,15 +79,24 @@ initReminders({
   onShow: () => saver.hide(),
 });
 
-// --------------------------------------------------------------- aktualizace webu
-// Každých 5 min se zeptáme na verzi. Novou verzi načteme, až je tablet v klidu.
-const VERSION_CHECK_MS = 5 * 60 * 1000;
+// --------------------------------------------------------------- hlášení stavu a aktualizace
+// Každých 5 min tablet nahlásí baterii a verze. Server vrátí verzi webu a příkaz z adminu.
+// Novou verzi webu načteme, až je tablet v klidu.
+const HEARTBEAT_MS = 5 * 60 * 1000;
 let pendingVersion = null;
 
-async function checkVersion() {
+async function heartbeat() {
+  const st = bridge.status() || {};
   try {
-    const data = await api.get('version', { v: config.version });
+    const data = await api.post('heartbeat', {
+      battery: st.battery ?? null,
+      charging: st.charging ?? null,
+      apk_version_code: st.apkVersionCode ?? null,
+      apk_version_name: st.apkVersionName ?? null,
+      web_version: config.version,
+    });
     if (data.action === 'reload') return reloadApp(data.version);
+    if (data.action === 'update_apk') bridge.checkForUpdate();
     if (data.version && data.version !== config.version) pendingVersion = data.version;
   } catch (e) { /* offline – zkusíme příště */ }
   maybeApplyUpdate();
@@ -111,8 +122,10 @@ async function reloadApp(version) {
   location.reload();
 }
 
-setInterval(checkVersion, VERSION_CHECK_MS);
+setTimeout(heartbeat, 3000);
+setInterval(heartbeat, HEARTBEAT_MS);
 setInterval(maybeApplyUpdate, 30000);
+initKioskExit();
 
 // --------------------------------------------------------------- service worker (offline)
 if ('serviceWorker' in navigator && window.isSecureContext) {

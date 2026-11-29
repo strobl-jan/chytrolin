@@ -22,6 +22,7 @@ function admin_header(string $title, ?array $admin = null): void
         'recipes.php'    => 'Recepty',
         'categories.php' => 'Kategorie',
         'devices.php'    => 'Zařízení',
+        'apk.php'        => 'Aplikace',
         'settings.php'   => 'Nastavení',
     ];
     echo '<!doctype html><html lang="cs"><head><meta charset="utf-8">'
