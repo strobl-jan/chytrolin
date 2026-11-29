@@ -1,0 +1,9 @@
+# Soubory aplikace: vždy ověřit u serveru (ETag), ať se po nasazení nenačte stará verze.
+# Offline běh zajišťuje service worker.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>
+<IfModule mod_mime.c>
+  AddType text/javascript .js
+  AddType image/svg+xml .svg
+</IfModule>

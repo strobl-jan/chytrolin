@@ -1,0 +1,382 @@
+/*
+ * Chytrolín – tablet 1280×800 na šířku.
+ * Pravidla: písmo min. 22 px, tlačítka min. 96 px, vysoký kontrast, světlé téma,
+ * žádné průhledné/rozmazané pozadí pod textem.
+ */
+:root {
+  --bg: #f5f1ea;
+  --card: #ffffff;
+  --text: #1c1b19;
+  --muted: #4f4b45;
+  --line: #d8d1c4;
+  --primary: #1f5c45;
+  --primary-dark: #154232;
+  --primary-soft: #e3efe8;
+  --accent: #24527a;
+  --accent-soft: #e4ecf4;
+  --holiday: #a52a1f;
+  --warn-bg: #fff4d6;
+  --warn-line: #d9a515;
+  --radius: 20px;
+  --gap: 20px;
+  --btn-h: 96px;
+  --font: "Roboto", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 26px;
+  line-height: 1.35;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+input, textarea { user-select: text; -webkit-user-select: text; }
+[hidden] { display: none !important; }
+h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.15; }
+h1 { font-size: 44px; }
+h2 { font-size: 34px; }
+h3 { font-size: 28px; }
+p { margin: 0; }
+img { display: block; max-width: 100%; }
+
+/* ------------------------------------------------------------ obecné */
+.screen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--gap);
+  gap: var(--gap);
+}
+.card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  min-height: 0;
+}
+.muted { color: var(--muted); }
+.big-number { font-size: 72px; font-weight: 700; line-height: 1; }
+.holiday { color: var(--holiday); font-weight: 700; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: var(--btn-h);
+  min-width: 96px;
+  padding: 0 32px;
+  border: 3px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--primary-dark);
+  font: inherit;
+  font-size: 30px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:active { transform: translateY(2px); background: var(--primary-soft); }
+.btn.primary { background: var(--primary); color: #fff; }
+.btn.primary:active { background: var(--primary-dark); }
+.btn.secondary { border-color: var(--accent); color: var(--accent); }
+.btn.selected { background: var(--primary); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn .icon { font-size: 38px; line-height: 1; }
+
+/* Horní lišta se vždy viditelným tlačítkem Domů */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex: none;
+}
+.topbar h1 { flex: 1; font-size: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-home { min-width: 200px; }
+
+.offline-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 50;
+  background: var(--warn-bg);
+  border-bottom: 3px solid var(--warn-line);
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px;
+}
+.offline-banner:not([hidden]) ~ .screen { padding-top: 60px; }
+
+.toast {
+  position: fixed;
+  left: 50%; bottom: 40px;
+  transform: translateX(-50%);
+  z-index: 80;
+  background: var(--text);
+  color: #fff;
+  font-size: 30px;
+  font-weight: 700;
+  padding: 24px 48px;
+  border-radius: var(--radius);
+}
+
+.message { font-size: 30px; padding: 40px; text-align: center; }
+.message.error { color: var(--holiday); }
+
+/* Svislé posouvání s tlačítky (bez nutnosti gest) */
+.scroll-wrap { display: flex; gap: 12px; min-height: 0; flex: 1; }
+.scroll-area { flex: 1; overflow-y: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: none; }
+.scroll-area::-webkit-scrollbar { display: none; }
+.scroll-buttons { display: flex; flex-direction: column; gap: 12px; flex: none; }
+.scroll-buttons .btn { flex: 1; min-width: 96px; padding: 0; font-size: 40px; }
+
+/* ------------------------------------------------------------ domů */
+.home {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  grid-template-rows: 1fr auto;
+  gap: var(--gap);
+  height: 100%;
+  min-height: 0;
+}
+.home-clock { display: flex; flex-direction: column; gap: 10px; }
+.clock-time { font-size: 128px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+.clock-date { font-size: 34px; font-weight: 700; }
+.clock-date::first-letter { text-transform: uppercase; }
+.nameday { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.nameday .label { color: var(--muted); font-size: 24px; }
+.nameday .names { font-size: 34px; font-weight: 700; }
+.nameday .tomorrow { font-size: 26px; }
+
+.home-weather { display: flex; flex-direction: column; gap: 12px; }
+.weather-now { display: flex; align-items: center; gap: 20px; }
+.weather-now img { width: 120px; height: 120px; }
+.weather-now .temp { font-size: 88px; font-weight: 700; line-height: 1; }
+.weather-text { font-size: 30px; font-weight: 700; }
+.weather-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: auto; }
+.weather-day { text-align: center; background: var(--accent-soft); border-radius: 14px; padding: 10px 4px; }
+.weather-day .day { font-size: 24px; font-weight: 700; }
+.weather-day img { width: 64px; height: 64px; margin: 2px auto; }
+.weather-day .minmax { font-size: 26px; }
+.weather-day .minmax b { font-size: 30px; }
+
+.home-events { display: flex; flex-direction: column; gap: 10px; }
+.home-events h2 { font-size: 30px; }
+.event-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.event-item { display: flex; gap: 14px; align-items: baseline; font-size: 26px; }
+.event-item .time { flex: none; min-width: 92px; font-weight: 700; color: var(--accent); }
+.event-item .title { font-weight: 600; overflow-wrap: anywhere; }
+.event-empty { color: var(--muted); font-size: 24px; }
+.event-more { color: var(--muted); font-size: 24px; }
+
+.home-tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
+.tile { min-height: 130px; flex-direction: column; gap: 6px; font-size: 30px; }
+.tile .icon { font-size: 48px; }
+
+/* ------------------------------------------------------------ počasí */
+.weather-screen { display: grid; grid-template-columns: 340px 1fr; grid-template-rows: auto 1fr; gap: var(--gap); flex: 1; min-height: 0; }
+.weather-current { grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.weather-current img { width: 160px; height: 160px; }
+.weather-current .temp { font-size: 104px; font-weight: 700; line-height: 1; }
+.weather-current .detail { font-size: 26px; }
+.hourly { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; text-align: center; }
+.hourly .h { font-size: 24px; font-weight: 700; }
+.hourly img { width: 56px; height: 56px; margin: 0 auto; }
+.hourly .t { font-size: 28px; font-weight: 700; }
+.hourly .p { font-size: 22px; color: var(--accent); min-height: 30px; }
+.daily { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; text-align: center; }
+.daily .d { font-size: 24px; font-weight: 700; }
+.daily .d::first-letter { text-transform: uppercase; }
+.daily img { width: 72px; height: 72px; margin: 4px auto; }
+.daily .max { font-size: 32px; font-weight: 700; }
+.daily .min { font-size: 26px; color: var(--muted); }
+.daily .p { font-size: 22px; color: var(--accent); }
+.daily .txt { font-size: 22px; line-height: 1.2; min-height: 54px; }
+.weather-source { font-size: 22px; color: var(--muted); }
+
+/* ------------------------------------------------------------ kalendář */
+.calendar-screen { display: grid; grid-template-columns: 700px 1fr; gap: var(--gap); flex: 1; min-height: 0; }
+.month { display: flex; flex-direction: column; gap: 12px; }
+.month-nav { display: flex; align-items: center; gap: 12px; }
+.month-nav h2 { flex: 1; text-align: center; font-size: 34px; }
+.month-nav .btn { min-width: 110px; padding: 0 16px; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; flex: 1; grid-auto-rows: 1fr; }
+.month-grid .wd { text-align: center; font-size: 22px; font-weight: 700; color: var(--muted); }
+.day-cell {
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 0;
+  cursor: pointer;
+}
+.day-cell.other { color: #9a958c; background: transparent; }
+.day-cell.today { border-color: var(--primary); border-width: 4px; }
+.day-cell.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+.day-cell.holiday-day { color: var(--holiday); }
+.day-cell.selected.holiday-day { color: #fff; }
+.day-cell .dots { font-size: 18px; line-height: 1; color: var(--accent); min-height: 18px; }
+.day-cell.selected .dots { color: #fff; }
+.day-detail { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.day-detail h2::first-letter { text-transform: uppercase; }
+.day-detail .day-meta { font-size: 24px; }
+.day-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.day-events li { border-left: 6px solid var(--accent); padding: 4px 0 4px 16px; }
+.day-events .time { font-weight: 700; color: var(--accent); font-size: 24px; }
+.day-events .title { font-size: 28px; font-weight: 700; }
+.day-events .note { font-size: 24px; color: var(--muted); }
+
+/* ------------------------------------------------------------ formulář události */
+.form { display: flex; flex-direction: column; gap: 18px; flex: 1; min-height: 0; }
+.form-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.form-row > .label { width: 210px; font-weight: 700; font-size: 28px; flex: none; }
+.text-input {
+  flex: 1;
+  min-height: 88px;
+  font: inherit;
+  font-size: 34px;
+  padding: 0 20px;
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+}
+.text-input:focus { outline: none; border-color: var(--primary); }
+.stepper { display: flex; align-items: center; gap: 12px; }
+.stepper .value { min-width: 330px; text-align: center; font-size: 32px; font-weight: 700; }
+.stepper .value.small { min-width: 120px; }
+.stepper .btn { padding: 0; width: 96px; font-size: 44px; }
+.chips { display: flex; gap: 12px; flex-wrap: wrap; }
+.chips .btn { font-size: 26px; padding: 0 22px; min-height: 80px; }
+.form-error { color: var(--holiday); font-size: 28px; font-weight: 700; min-height: 36px; }
+.form-actions { display: flex; gap: var(--gap); justify-content: flex-end; margin-top: auto; }
+.form-actions .btn { min-width: 260px; }
+
+/* ------------------------------------------------------------ recepty */
+.recipes-tools { display: flex; gap: 12px; flex: none; }
+.recipes-tools .text-input { min-height: var(--btn-h); }
+.categories { display: flex; gap: 10px; flex-wrap: wrap; flex: none; }
+.categories .btn { min-height: 72px; font-size: 24px; padding: 0 20px; }
+.recipe-grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: var(--gap); flex: 1; min-height: 0; }
+.recipe-card {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+  min-height: 0;
+}
+.recipe-card .photo { flex: 1; min-height: 0; background: var(--primary-soft) center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 64px; }
+.recipe-card .title { padding: 12px 18px; font-size: 28px; font-weight: 700; line-height: 1.2; }
+.recipe-card .meta { padding: 0 18px 12px; font-size: 22px; color: var(--muted); }
+.pager { display: flex; align-items: center; justify-content: center; gap: var(--gap); flex: none; }
+.pager .info { font-size: 26px; min-width: 200px; text-align: center; }
+
+.recipe-detail { display: grid; grid-template-columns: 420px 1fr; gap: var(--gap); flex: 1; min-height: 0; }
+.recipe-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.recipe-side img { border-radius: 14px; max-height: 220px; object-fit: cover; width: 100%; }
+.ingredients { margin: 0; padding-left: 30px; font-size: 26px; }
+.ingredients li { margin-bottom: 6px; }
+.steps { margin: 0; padding-left: 44px; font-size: 28px; }
+.steps li { margin-bottom: 16px; }
+.recipe-meta { font-size: 24px; color: var(--muted); }
+
+/* Vařicí režim – jeden krok, obří písmo */
+.cooking { display: flex; flex-direction: column; gap: var(--gap); flex: 1; min-height: 0; }
+.cooking .progress { font-size: 30px; font-weight: 700; color: var(--accent); }
+.cooking .step-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0 40px;
+  overflow-y: auto;
+}
+.cooking .step-text.long { font-size: 38px; }
+.cooking-actions { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: var(--gap); flex: none; }
+.cooking-actions .btn { min-height: 130px; font-size: 36px; }
+
+/* ------------------------------------------------------------ překryvná okna */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+}
+.reminder-overlay { z-index: 110; }
+.dialog {
+  background: var(--card);
+  border: 4px solid var(--primary);
+  border-radius: 28px;
+  padding: 48px;
+  width: 100%;
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  align-items: center;
+  text-align: center;
+}
+.dialog.reminder { border-color: var(--warn-line); background: var(--warn-bg); }
+.dialog .kicker { font-size: 30px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+.dialog .title { font-size: 60px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.dialog .when { font-size: 40px; font-weight: 700; color: var(--accent); }
+.dialog .note { font-size: 30px; }
+.dialog .actions { display: flex; gap: var(--gap); margin-top: 12px; }
+.dialog .actions .btn { min-width: 320px; min-height: 120px; font-size: 40px; }
+.ingredients-dialog { max-height: 90vh; align-items: stretch; text-align: left; }
+
+/* ------------------------------------------------------------ spořič a noc */
+.screensaver {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #10100f;
+  color: #f2efe8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  cursor: pointer;
+}
+.screensaver .ss-time { font-size: 220px; font-weight: 700; line-height: 1; }
+.screensaver .ss-date { font-size: 48px; }
+.screensaver .ss-date::first-letter { text-transform: uppercase; }
+.screensaver .ss-extra { font-size: 36px; color: #c9c4ba; }
+.screensaver.night { background: #000; color: #8a8478; }
+.screensaver.night .ss-time { font-size: 180px; }
+.screensaver.night .ss-date, .screensaver.night .ss-extra { color: #5f5a52; font-size: 36px; }
+
+/* ------------------------------------------------------------ nespárováno */
+.pair-screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 40px; text-align: center; }

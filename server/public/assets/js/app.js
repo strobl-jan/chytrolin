@@ -1,0 +1,122 @@
+// Chytrolín – vstupní bod aplikace pro tablet.
+
+import { api, onOfflineChange } from './api.js';
+import { go } from './ui.js';
+import { initIdle, idleSeconds, setKeepAwake } from './idle.js';
+import { initReminders, isActive as reminderActive } from './reminders.js';
+import * as saver from './modules/screensaver.js';
+import home from './modules/home.js';
+import weather from './modules/weather.js';
+import calendar from './modules/calendar.js';
+import eventForm from './modules/event-form.js';
+import recipes from './modules/recipes.js';
+import recipe from './modules/recipe.js';
+import cooking from './modules/cooking.js';
+
+const config = JSON.parse(document.getElementById('app-config').textContent);
+const screen = document.getElementById('screen');
+
+const routes = {
+  home,
+  weather,
+  calendar,
+  'event-new': eventForm,
+  recipes,
+  recipe,
+  cook: cooking,
+};
+
+let currentName = null;
+let cleanup = null;
+let renderToken = 0;
+
+function parseHash() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const name = routes[parts[0]] ? parts[0] : 'home';
+  return { name, params: routes[parts[0]] ? parts.slice(1) : [] };
+}
+
+async function render() {
+  const { name, params } = parseHash();
+  const token = ++renderToken;
+  if (typeof cleanup === 'function') {
+    try { cleanup(); } catch (e) { console.error(e); }
+  }
+  cleanup = null;
+  currentName = name;
+  const mod = routes[name];
+  setKeepAwake(Boolean(mod.keepAwake));
+  screen.replaceChildren();
+  screen.scrollTop = 0;
+  try {
+    const result = await mod.render(screen, params, { config });
+    if (token === renderToken) cleanup = result;
+    else if (typeof result === 'function') result();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+window.addEventListener('hashchange', render);
+
+// --------------------------------------------------------------- offline banner
+const banner = document.getElementById('offline-banner');
+onOfflineChange((off) => { banner.hidden = !off; });
+
+// --------------------------------------------------------------- nečinnost, spořič, připomínky
+initIdle({
+  config,
+  isHome: () => currentName === 'home',
+  goHome: () => go('home'),
+  isBlocked: () => reminderActive(),
+  saver,
+});
+
+initReminders({
+  assistantName: config.assistantName,
+  onShow: () => saver.hide(),
+});
+
+// --------------------------------------------------------------- aktualizace webu
+// Každých 5 min se zeptáme na verzi. Novou verzi načteme, až je tablet v klidu.
+const VERSION_CHECK_MS = 5 * 60 * 1000;
+let pendingVersion = null;
+
+async function checkVersion() {
+  try {
+    const data = await api.get('version', { v: config.version });
+    if (data.action === 'reload') return reloadApp(data.version);
+    if (data.version && data.version !== config.version) pendingVersion = data.version;
+  } catch (e) { /* offline – zkusíme příště */ }
+  maybeApplyUpdate();
+}
+
+function maybeApplyUpdate() {
+  if (!pendingVersion || reminderActive()) return;
+  const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
+  if (calm) reloadApp(pendingVersion);
+}
+
+/** Před reloadem nainstalujeme nový service worker, ať se nenačtou staré soubory z cache. */
+async function reloadApp(version) {
+  if ('serviceWorker' in navigator && window.isSecureContext && version) {
+    try {
+      const reg = await navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(version)}`);
+      const deadline = Date.now() + 30000;
+      while (Date.now() < deadline && !reg.active?.scriptURL.includes(encodeURIComponent(version))) {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    } catch (e) { /* reload i tak */ }
+  }
+  location.reload();
+}
+
+setInterval(checkVersion, VERSION_CHECK_MS);
+setInterval(maybeApplyUpdate, 30000);
+
+// --------------------------------------------------------------- service worker (offline)
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(config.version)}`).catch((e) => console.warn('SW', e));
+}
+
+render();
