@@ -1,17 +1,19 @@
 /* Administrace – jednoduchá a čitelná, funguje i na mobilu. */
+@font-face { font-family: "Inter"; src: url("../fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Inter"; src: url("../fonts/inter-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F; }
 :root {
-  --bg: #f6f5f2;
+  --bg: #f2f0eb;
   --card: #fff;
   --text: #1d1c1a;
   --muted: #5d5952;
   --line: #dcd6cb;
-  --primary: #1f5c45;
+  --primary: #1d5a4d;
   --danger: #a52a1f;
   --ok-bg: #e3efe8;
   --err-bg: #fbe4e1;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--primary); }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
 .top nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
@@ -21,7 +23,7 @@ a { color: var(--primary); }
 main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
 h1 { font-size: 26px; margin: 0 0 16px; }
 h2 { font-size: 20px; margin: 24px 0 10px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(26,26,24,.04); border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; }
 .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
 .flash.ok { background: var(--ok-bg); }
 .flash.error { background: var(--err-bg); }

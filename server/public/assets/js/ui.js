@@ -1,5 +1,9 @@
 // Společné UI pomůcky. Prvky tvoříme přes h() – žádné innerHTML s daty (ochrana proti XSS).
 
+import { icon as svgIcon } from './icons.js';
+
+export { svgIcon as icon };
+
 /**
  * h('div', {class: 'x', onclick: fn}, 'text', childEl, [další…])
  * Atributy: class, text, on<událost>, dataset (objekt), ostatní jako atributy; false/null se vynechá.
@@ -35,15 +39,16 @@ function appendChildren(el, children) {
   }
 }
 
-/** Velké tlačítko. */
-export function button(label, onClick, { cls = '', icon = null, disabled = false, ariaLabel = null } = {}) {
+/** Velké tlačítko. icon = název ikony z icons.js. Bez popisku → čtvercové tlačítko jen s ikonou. */
+export function button(label, onClick, { cls = '', icon = null, disabled = false, ariaLabel = null, iconSize = 30 } = {}) {
+  const onlyIcon = !label && icon;
   return h('button', {
     type: 'button',
-    class: `btn ${cls}`.trim(),
+    class: `btn ${onlyIcon ? 'icon-only ' : ''}${cls}`.trim(),
     disabled,
     'aria-label': ariaLabel,
     onclick: (ev) => { ev.preventDefault(); if (!disabled) onClick(ev); },
-  }, icon ? h('span', { class: 'icon', 'aria-hidden': 'true', text: icon }) : null, label);
+  }, icon ? svgIcon(icon, { size: iconSize }) : null, label ? h('span', { class: 'label', text: label }) : null);
 }
 
 // --------------------------------------------------------------- navigace
@@ -58,8 +63,8 @@ export function goHome() { go('home'); }
 /** Horní lišta: vždy tlačítko Domů, volitelně Zpět a další tlačítka. */
 export function topbar(title, { back = null, extra = [] } = {}) {
   return h('header', { class: 'topbar' },
-    button('Domů', goHome, { cls: 'btn-home', icon: '🏠' }),
-    back ? button(back.label, () => go(back.to), { cls: 'secondary', icon: '◀' }) : null,
+    button('Domů', goHome, { cls: 'btn-home', icon: 'home' }),
+    back ? button(back.label, () => go(back.to), { icon: 'arrow-left' }) : null,
     h('h1', { text: title }),
     ...extra,
   );
@@ -68,8 +73,8 @@ export function topbar(title, { back = null, extra = [] } = {}) {
 /** Obal se svislým posouváním a tlačítky ▲ ▼ (aby nebylo nutné táhnout prstem). */
 export function scrollable(content, { step = 0.8 } = {}) {
   const area = h('div', { class: 'scroll-area' }, content);
-  const up = button('▲', () => area.scrollBy({ top: -area.clientHeight * step, behavior: 'smooth' }), { ariaLabel: 'Posunout nahoru' });
-  const down = button('▼', () => area.scrollBy({ top: area.clientHeight * step, behavior: 'smooth' }), { ariaLabel: 'Posunout dolů' });
+  const up = button('', () => area.scrollBy({ top: -area.clientHeight * step, behavior: 'smooth' }), { icon: 'chevron-up', ariaLabel: 'Posunout nahoru' });
+  const down = button('', () => area.scrollBy({ top: area.clientHeight * step, behavior: 'smooth' }), { icon: 'chevron-down', ariaLabel: 'Posunout dolů' });
   const buttons = h('div', { class: 'scroll-buttons' }, up, down);
   const wrap = h('div', { class: 'scroll-wrap' }, area, buttons);
   const update = () => {
@@ -92,7 +97,7 @@ let toastTimer = null;
 export function toast(text, ms = 3000) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = text;
+  el.replaceChildren(svgIcon('check', { size: 28 }), h('span', { text }));
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
@@ -145,6 +150,12 @@ export function czRelativeDay(date) {
   if (diff === -1) return 'včera';
   if (diff === 2) return 'pozítří';
   return czDayLong(date);
+}
+
+/** Teplota s typografickým minusem: -3 → „−3°“. */
+export function temp(t) {
+  if (t === null || t === undefined) return '–';
+  return `${t < 0 ? '−' : ''}${Math.abs(t)}°`;
 }
 
 export function hhmm(date) {

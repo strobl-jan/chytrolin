@@ -32,8 +32,9 @@ $v = rawurlencode($version);
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#f5f1ea">
+<meta name="theme-color" content="#f2f0eb">
 <title><?= e(setting('ASSISTANT_NAME')) ?></title>
+<link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/app.css?v=<?= $v ?>">
 </head>
 <body>
@@ -43,7 +44,7 @@ $v = rawurlencode($version);
     <p><?= e($pairError ?? 'Otevřete na tomto zařízení párovací odkaz z administrace (Zařízení → Přidat).') ?></p>
   </main>
 <?php else: ?>
-  <div id="offline-banner" class="offline-banner" hidden>Bez internetu – ukazuji uložené údaje</div>
+  <div id="offline-banner" class="offline-banner" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 5-2.6M14.5 10a10 10 0 0 1 4.5 2.5"/></svg>Bez internetu – ukazuji uložené údaje</div>
   <main id="screen" class="screen" aria-live="polite"></main>
   <div id="screensaver" class="screensaver" hidden></div>
   <div id="overlay-root"></div>

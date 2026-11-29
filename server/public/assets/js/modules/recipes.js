@@ -1,7 +1,7 @@
 // Seznam receptů: hledání (bez nutnosti háčků), kategorie, 6 receptů na stránku.
 
 import { api } from '../api.js';
-import { h, button, go, topbar, message, plural, setChildren } from '../ui.js';
+import { h, button, go, icon, topbar, message, plural, setChildren } from '../ui.js';
 
 // Stav seznamu si pamatujeme, ať se máma po návratu z receptu vrátí tam, kde byla
 const state = { q: '', category: null, page: 1 };
@@ -17,14 +17,17 @@ export default {
       autocomplete: 'off',
       onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); doSearch(); } },
     });
-    const clearBtn = button('Zrušit', () => { search.value = ''; doSearch(); }, { cls: 'secondary' });
+    const clearBtn = button('Zrušit hledání', () => { search.value = ''; doSearch(); }, { icon: 'x' });
     const categories = h('div', { class: 'categories' });
     const grid = h('div', { class: 'recipe-grid' });
     const pager = h('div', { class: 'pager' });
 
     root.append(
       topbar('Recepty'),
-      h('div', { class: 'recipes-tools' }, search, button('Hledat', () => doSearch(), { cls: 'primary', icon: '🔍' }), clearBtn),
+      h('div', { class: 'recipes-tools' },
+        h('div', { class: 'search-box' }, icon('search', { size: 30 }), search),
+        button('Hledat', () => doSearch(), { cls: 'primary', icon: 'search' }),
+        clearBtn),
       categories,
       grid,
       pager,
@@ -62,9 +65,9 @@ export default {
 
       pager.hidden = data.pages <= 1;
       setChildren(pager, 
-        button('Předchozí', () => { state.page--; load(); }, { icon: '◀', disabled: data.page <= 1 }),
+        button('Předchozí', () => { state.page--; load(); }, { icon: 'chevron-left', disabled: data.page <= 1 }),
         h('div', { class: 'info', text: `Strana ${data.page} z ${data.pages}` }),
-        button('Další', () => { state.page++; load(); }, { icon: '▶', disabled: data.page >= data.pages }),
+        button('Další', () => { state.page++; load(); }, { icon: 'chevron-right', disabled: data.page >= data.pages }),
       );
       if (data.pages <= 1 && data.total > 0) {
         pager.hidden = false;
@@ -79,11 +82,15 @@ export default {
 function card(r) {
   const photo = h('div', { class: 'photo', 'aria-hidden': 'true' });
   if (r.photo) photo.style.backgroundImage = `url("${r.photo}")`;
-  else photo.textContent = '🍲';
-  const meta = [r.category, r.minutes ? `${r.minutes} min` : null].filter(Boolean).join(' · ');
+  else photo.append(icon('recipes', { size: 48 }));
   return h('button', { type: 'button', class: 'recipe-card', onclick: () => go(`recipe/${r.id}`) },
     photo,
-    h('div', { class: 'title', text: r.title }),
-    meta ? h('div', { class: 'meta', text: meta }) : null,
+    h('div', { class: 'body' },
+      h('div', { class: 'title', text: r.title }),
+      h('div', { class: 'meta' },
+        r.category ? h('span', { text: r.category }) : null,
+        r.minutes ? h('span', { class: 'meta-item' }, icon('timer', { size: 22 }), `${r.minutes} min`) : null,
+      ),
+    ),
   );
 }

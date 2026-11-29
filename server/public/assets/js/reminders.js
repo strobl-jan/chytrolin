@@ -2,7 +2,7 @@
 // Zavírá se jen tlačítkem „Rozumím“. Server se ptáme každých 30 s.
 
 import { api } from './api.js';
-import { h, button, setChildren } from './ui.js';
+import { h, button, icon, setChildren } from './ui.js';
 import { chime } from './sound.js';
 import { speak } from './speech.js';
 
@@ -51,13 +51,14 @@ function showNext() {
 
   const r = current;
   const dialog = h('div', { class: 'dialog reminder', role: 'alertdialog', 'aria-labelledby': 'reminder-title' },
+    h('div', { class: 'badge-icon' }, icon('bell', { size: 52 })),
     h('div', { class: 'kicker', text: 'Připomínka' }),
     h('div', { class: 'title', id: 'reminder-title', text: r.title }),
     h('div', { class: 'when', text: capitalizeFirst(r.when_text) }),
     r.note ? h('div', { class: 'note', text: r.note }) : null,
     h('div', { class: 'actions' },
-      button('Přečíst', () => readOut(r), { cls: 'secondary', icon: '🔊' }),
-      button('Rozumím', () => acknowledge(r), { cls: 'primary', icon: '✓' }),
+      button('Přečíst', () => readOut(r), { icon: 'speaker' }),
+      button('Rozumím', () => acknowledge(r), { cls: 'primary', icon: 'check' }),
     ),
   );
   setChildren(root, h('div', { class: 'overlay reminder-overlay' }, dialog));
