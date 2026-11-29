@@ -1,0 +1,18 @@
+# Tajné údaje – nikdy necommitovat
+server/config.php
+*.keystore
+*.jks
+*.json.key
+service-account*.json
+
+# Data na serveru
+server/storage/*
+!server/storage/.gitkeep
+
+# Android build
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+.DS_Store
