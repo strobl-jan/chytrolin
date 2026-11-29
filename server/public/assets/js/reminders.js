@@ -2,7 +2,7 @@
 // Zavírá se jen tlačítkem „Rozumím“. Server se ptáme každých 30 s.
 
 import { api } from './api.js';
-import { h, button } from './ui.js';
+import { h, button, setChildren } from './ui.js';
 import { chime } from './sound.js';
 import { speak } from './speech.js';
 
@@ -60,7 +60,7 @@ function showNext() {
       button('Rozumím', () => acknowledge(r), { cls: 'primary', icon: '✓' }),
     ),
   );
-  root.replaceChildren(h('div', { class: 'overlay reminder-overlay' }, dialog));
+  setChildren(root, h('div', { class: 'overlay reminder-overlay' }, dialog));
 
   chime();
   setTimeout(() => readOut(r), 2600); // po doznění gongu

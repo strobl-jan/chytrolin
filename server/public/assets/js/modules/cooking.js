@@ -1,7 +1,7 @@
 // Vařicí režim: jeden krok na obrazovku, obří písmo, displej nezhasíná.
 // Hlasové „další / zpátky / přečti“ se napojí ve fázi 3 přes window.chytrolinCooking.
 
-import { h, button, go, topbar, message, scrollable } from '../ui.js';
+import { h, button, go, topbar, message, scrollable, setChildren } from '../ui.js';
 import { speak, stopSpeaking } from '../speech.js';
 import { loadRecipe } from './recipe.js';
 
@@ -60,7 +60,7 @@ export default {
 
     function showIngredients() {
       const close = () => overlay.replaceChildren();
-      overlay.replaceChildren(h('div', { class: 'overlay' },
+      setChildren(overlay, h('div', { class: 'overlay' },
         h('div', { class: 'dialog ingredients-dialog' },
           h('h2', { text: 'Suroviny' }),
           scrollable(h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', { text: i })))),

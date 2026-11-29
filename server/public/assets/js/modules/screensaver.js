@@ -2,7 +2,7 @@
 // Noční režim: tmavé pozadí, ztlumené hodiny. Dotyk spořič zavře.
 
 import { api } from '../api.js';
-import { h, czDayLong, hhmm } from '../ui.js';
+import { h, czDayLong, hhmm, setChildren } from '../ui.js';
 import { markActivity } from '../idle.js';
 
 const el = document.getElementById('screensaver');
@@ -12,7 +12,7 @@ let nameText = '';
 
 function tick() {
   const now = new Date();
-  el.replaceChildren(
+  setChildren(el, 
     h('div', { class: 'ss-time', text: hhmm(now) }),
     h('div', { class: 'ss-date', text: czDayLong(now) }),
     nameText ? h('div', { class: 'ss-extra', text: nameText }) : null,

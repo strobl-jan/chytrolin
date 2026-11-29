@@ -1,7 +1,7 @@
 // Domovská obrazovka: hodiny, datum, svátek, počasí teď + 3 dny, události dnes a zítra, dlaždice.
 
 import { api } from '../api.js';
-import { h, button, go, czDayLong, hhmm, weatherIcon, capitalize } from '../ui.js';
+import { h, button, go, czDayLong, hhmm, weatherIcon, capitalize, setChildren } from '../ui.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const MAX_EVENTS_PER_DAY = 3;
@@ -46,7 +46,7 @@ export default {
         renderEvents(data.events, eventsCard);
       } catch (e) {
         if (!eventsCard.querySelector('.event-list')) {
-          eventsCard.replaceChildren(h('div', { class: 'muted', text: e.message }));
+          setChildren(eventsCard, h('div', { class: 'muted', text: e.message }));
         }
       }
     };
@@ -64,7 +64,7 @@ function renderDay(data, holidayEl, namedayEl) {
   holidayEl.hidden = !data.today.holiday;
   const todayText = data.today.names || data.today.note || '';
   const tomorrowText = data.tomorrow.names || data.tomorrow.note || '';
-  namedayEl.replaceChildren(
+  setChildren(namedayEl, 
     h('div', { class: 'label', text: 'Dnes má svátek' }),
     h('div', { class: 'names', text: todayText || '—' }),
     tomorrowText ? h('div', { class: 'tomorrow' }, h('span', { class: 'muted', text: 'Zítra: ' }), tomorrowText) : null,
@@ -73,12 +73,12 @@ function renderDay(data, holidayEl, namedayEl) {
 
 function renderWeather(w, card) {
   if (!w || !w.current) {
-    card.replaceChildren(h('h2', { text: 'Počasí' }), h('div', { class: 'muted', text: 'Počasí teď není k dispozici.' }));
+    setChildren(card, h('h2', { text: 'Počasí' }), h('div', { class: 'muted', text: 'Počasí teď není k dispozici.' }));
     return;
   }
   const c = w.current;
   const dayLabel = (d, i) => (i === 0 ? 'Dnes' : i === 1 ? 'Zítra' : capitalize(d.weekday));
-  card.replaceChildren(
+  setChildren(card, 
     h('div', { class: 'weather-now' },
       weatherIcon(c.icon, c.text),
       h('div', { class: 'temp', text: `${c.temp}°` }),
@@ -109,5 +109,5 @@ function renderEvents(events, card) {
       list.length > shown.length ? h('div', { class: 'event-more', text: `a další ${list.length - shown.length} v kalendáři` }) : null,
     ];
   };
-  card.replaceChildren(...block('Dnes', events.today), ...block('Zítra', events.tomorrow));
+  setChildren(card, ...block('Dnes', events.today), ...block('Zítra', events.tomorrow));
 }

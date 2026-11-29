@@ -20,6 +20,13 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/** Nahradí obsah prvku; null/false/undefined vynechá (na rozdíl od replaceChildren). */
+export function setChildren(el, ...children) {
+  el.replaceChildren();
+  appendChildren(el, children);
+  return el;
+}
+
 function appendChildren(el, children) {
   for (const child of children) {
     if (child === null || child === undefined || child === false) continue;

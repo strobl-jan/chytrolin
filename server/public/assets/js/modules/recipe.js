@@ -34,7 +34,7 @@ export default {
       scrollable(r.ingredients.length
         ? h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', { text: i })))
         : h('div', { class: 'muted', text: 'Bez seznamu surovin.' })),
-      button('Přečíst suroviny', () => speak(`Suroviny: ${r.ingredients.join(', ')}.`), { cls: 'secondary', icon: '🔊' }),
+      button('Přečíst', () => speak(`Suroviny: ${r.ingredients.join(', ')}.`), { cls: 'secondary', icon: '🔊' }),
     );
 
     const main = h('section', { class: 'card recipe-side' },

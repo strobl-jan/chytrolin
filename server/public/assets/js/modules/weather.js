@@ -1,7 +1,10 @@
 // Počasí: teď, 24 hodin (po 2 h) a 7 dní.
 
 import { api } from '../api.js';
-import { h, topbar, weatherIcon, message, capitalize, parseDate, czDate } from '../ui.js';
+import { h, topbar, weatherIcon, message, capitalize, setChildren } from '../ui.js';
+
+/** '2026-12-01' → '1. 12.' */
+const shortDate = (s) => { const [, m, d] = s.split('-').map(Number); return `${d}. ${m}.`; };
 
 export default {
   async render(root) {
@@ -14,7 +17,7 @@ export default {
     try {
       w = await api.get('weather');
     } catch (e) {
-      body.replaceChildren(message(e.message, { error: true }));
+      setChildren(body, message(e.message, { error: true }));
       return;
     }
     const c = w.current;
@@ -34,8 +37,8 @@ export default {
         h('br'), 'Zdroj: Open-Meteo.com'),
     );
 
-    // Každá druhá hodina, aby se 24 h vešlo bez posouvání
-    const hours = w.hourly.filter((_, i) => i % 2 === 0).slice(0, 12);
+    // Každá třetí hodina, aby se 24 h vešlo bez posouvání a písmo zůstalo velké
+    const hours = w.hourly.filter((_, i) => i % 3 === 0).slice(0, 8);
     const hourly = h('section', { class: 'card' },
       h('h2', { text: 'Dalších 24 hodin' }),
       h('div', { class: 'hourly' }, hours.map((x) => h('div', {},
@@ -50,7 +53,7 @@ export default {
       h('h2', { text: 'Týden' }),
       h('div', { class: 'daily' }, w.daily.map((d, i) => h('div', {},
         h('div', { class: 'd', text: i === 0 ? 'dnes' : i === 1 ? 'zítra' : d.weekday }),
-        h('div', { class: 'muted', text: czDate(parseDate(d.date)) }),
+        h('div', { class: 'date', text: shortDate(d.date) }),
         weatherIcon(d.icon, d.text),
         h('div', { class: 'max', text: `${d.max}°` }),
         h('div', { class: 'min', text: `${d.min}°` }),
@@ -59,6 +62,6 @@ export default {
       ))),
     );
 
-    body.replaceChildren(current, hourly, daily);
+    setChildren(body, current, hourly, daily);
   },
 };

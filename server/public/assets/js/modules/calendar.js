@@ -3,7 +3,7 @@
 import { api } from '../api.js';
 import {
   h, button, go, topbar, scrollable, message, parseDate, ymd, addDays,
-  MONTHS, WEEKDAYS_SHORT, czDayLong, capitalize,
+  MONTHS, WEEKDAYS_SHORT, czDayLong, capitalize, setChildren,
 } from '../ui.js';
 
 export default {
@@ -67,7 +67,7 @@ export default {
         }
         data = { byDate, holidays: res.holidays || {} };
       } catch (e) {
-        detail.replaceChildren(message(e.message, { error: true }));
+        setChildren(detail, message(e.message, { error: true }));
         return;
       }
       drawGrid();
@@ -99,7 +99,7 @@ export default {
           },
         }, String(d.getDate()), h('span', { class: 'dots', text: '•'.repeat(Math.min(count, 3)) })));
       }
-      grid.replaceChildren(...cells);
+      setChildren(grid, ...cells);
     }
 
     async function drawDetail() {
@@ -107,7 +107,7 @@ export default {
       const events = data.byDate[key] || [];
       const nameLine = h('div', { class: 'day-meta muted' });
       const holiday = data.holidays[key];
-      detail.replaceChildren(
+      setChildren(detail, 
         h('h2', { text: czDayLong(selected) }),
         holiday ? h('div', { class: 'holiday', text: holiday }) : null,
         nameLine,

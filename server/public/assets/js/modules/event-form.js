@@ -1,8 +1,10 @@
 // Přidání události z tabletu. Velké prvky, žádný malý výběr data – jen tlačítka.
-// Parametr: event-new/YYYY-MM-DD (předvybraný den).
+// Parametr: event-new/YYYY-MM-DD (předvybraný den). Vše se vejde na jednu obrazovku.
 
 import { api } from '../api.js';
-import { h, button, go, topbar, toast, parseDate, ymd, addDays, czRelativeDay, czDayLong, capitalize } from '../ui.js';
+import {
+  h, button, go, topbar, toast, parseDate, ymd, addDays, czRelativeDay, czDayLong, capitalize, setChildren,
+} from '../ui.js';
 
 const TIMED_REMINDERS = [
   { label: 'Nepřipomínat', value: null },
@@ -33,7 +35,7 @@ export default {
       type: 'text',
       class: 'text-input',
       maxlength: 150,
-      placeholder: 'Např. Doktor, kadeřnice, návštěva…',
+      placeholder: 'Např. doktor, kadeřnice, návštěva…',
       autocomplete: 'off',
       enterkeyhint: 'done',
       onkeydown: (ev) => { if (ev.key === 'Enter') title.blur(); },
@@ -41,58 +43,44 @@ export default {
 
     const dateValue = h('div', { class: 'value' });
     const timeValue = h('div', { class: 'value small' });
-    const timeRow = h('div', { class: 'form-row' });
     const allDayChips = h('div', { class: 'chips' });
     const remindChips = h('div', { class: 'chips' });
     const error = h('div', { class: 'form-error', role: 'alert' });
 
     const shiftDay = (n) => { state.date = addDays(state.date, n); draw(); };
     const shiftHour = (n) => { state.hour = (state.hour + n + 24) % 24; draw(); };
-    const shiftMinute = (n) => {
-      let m = state.minute + n;
-      if (m >= 60) { m -= 60; state.hour = (state.hour + 1) % 24; }
-      if (m < 0) { m += 60; state.hour = (state.hour + 23) % 24; }
-      state.minute = m;
-      draw();
-    };
+    const cycleMinute = () => { state.minute = (state.minute + 15) % 60; draw(); };
+
+    const timeStepper = h('div', { class: 'stepper' },
+      button('−', () => shiftHour(-1), { ariaLabel: 'O hodinu dřív' }),
+      timeValue,
+      button('+', () => shiftHour(1), { ariaLabel: 'O hodinu později' }),
+      button('+15 min', cycleMinute, { cls: 'minutes', ariaLabel: 'Minuty po čtvrthodinách' }),
+    );
 
     function draw() {
       const rel = czRelativeDay(state.date);
       dateValue.textContent = ['dnes', 'zítra', 'pozítří'].includes(rel)
-        ? `${capitalize(rel)} (${czDayLong(state.date)})` : capitalize(czDayLong(state.date));
+        ? `${capitalize(rel)}, ${czDayLong(state.date)}` : capitalize(czDayLong(state.date));
       timeValue.textContent = `${state.hour}:${String(state.minute).padStart(2, '0')}`;
 
-      allDayChips.replaceChildren(
+      setChildren(allDayChips,
         button('V určitý čas', () => { state.allDay = false; state.remind = 60; draw(); }, { cls: state.allDay ? '' : 'selected' }),
         button('Celý den', () => { state.allDay = true; state.remind = 0; draw(); }, { cls: state.allDay ? 'selected' : '' }),
       );
-
-      timeRow.hidden = state.allDay;
+      timeStepper.hidden = state.allDay;
 
       const options = state.allDay ? ALL_DAY_REMINDERS : TIMED_REMINDERS;
-      remindChips.replaceChildren(...options.map((o) => button(o.label, () => { state.remind = o.value; draw(); },
+      setChildren(remindChips, ...options.map((o) => button(o.label, () => { state.remind = o.value; draw(); },
         { cls: state.remind === o.value ? 'selected' : '' })));
     }
-
-    timeRow.append(
-      h('div', { class: 'label', text: 'V kolik' }),
-      h('div', { class: 'stepper' },
-        button('−', () => shiftHour(-1), { ariaLabel: 'O hodinu dřív' }),
-        timeValue,
-        button('+', () => shiftHour(1), { ariaLabel: 'O hodinu později' }),
-      ),
-      h('div', { class: 'stepper' },
-        button('−15', () => shiftMinute(-15), { ariaLabel: 'O čtvrt hodiny dřív' }),
-        button('+15', () => shiftMinute(15), { ariaLabel: 'O čtvrt hodiny později' }),
-      ),
-    );
 
     async function save() {
       if (state.saving) return;
       error.textContent = '';
       const text = title.value.trim();
       if (!text) {
-        error.textContent = 'Napište prosím, co se bude dít.';
+        error.textContent = 'Napište prosím nahoru, co se bude dít.';
         title.focus();
         return;
       }
@@ -115,10 +103,13 @@ export default {
       }
     }
 
-    const saveBtn = button('Uložit', save, { cls: 'primary', icon: '✓' });
+    const saveBtn = button('Uložit', save, { cls: 'primary save', icon: '✓' });
 
     root.append(
-      topbar('Nová událost', { back: { label: 'Kalendář', to: `calendar/${ymd(state.date)}` } }),
+      topbar('Nová událost', {
+        back: { label: 'Zpět', to: `calendar/${ymd(state.date)}` },
+        extra: [saveBtn],
+      }),
       h('section', { class: 'card form' },
         h('div', { class: 'form-row' }, h('div', { class: 'label', text: 'Co' }), title),
         h('div', { class: 'form-row' },
@@ -129,16 +120,10 @@ export default {
             button('▶', () => shiftDay(1), { ariaLabel: 'O den později' }),
           ),
           button('Dnes', () => { state.date = todayDate(); draw(); }, { cls: 'secondary' }),
-          button('Zítra', () => { state.date = addDays(todayDate(), 1); draw(); }, { cls: 'secondary' }),
         ),
-        h('div', { class: 'form-row' }, h('div', { class: 'label', text: 'Čas' }), allDayChips),
-        timeRow,
+        h('div', { class: 'form-row' }, h('div', { class: 'label', text: 'Čas' }), allDayChips, timeStepper),
         h('div', { class: 'form-row' }, h('div', { class: 'label', text: 'Připomenout' }), remindChips),
         error,
-        h('div', { class: 'form-actions' },
-          button('Zrušit', () => go(`calendar/${ymd(state.date)}`), { cls: 'secondary' }),
-          saveBtn,
-        ),
       ),
     );
     draw();
