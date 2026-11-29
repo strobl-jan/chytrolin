@@ -1,0 +1,56 @@
+/* Administrace – jednoduchá a čitelná, funguje i na mobilu. */
+:root {
+  --bg: #f6f5f2;
+  --card: #fff;
+  --text: #1d1c1a;
+  --muted: #5d5952;
+  --line: #dcd6cb;
+  --primary: #1f5c45;
+  --danger: #a52a1f;
+  --ok-bg: #e3efe8;
+  --err-bg: #fbe4e1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--primary); }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.top nav a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--text); }
+.top nav a.active, .top nav a:hover { background: var(--ok-bg); color: var(--primary); }
+.logout button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 26px; margin: 0 0 16px; }
+h2 { font-size: 20px; margin: 24px 0 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
+.flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+.flash.ok { background: var(--ok-bg); }
+.flash.error { background: var(--err-bg); }
+.muted { color: var(--muted); }
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 14px; color: var(--muted); font-weight: 600; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn, button.btn { display: inline-block; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
+.btn.secondary { background: var(--card); color: var(--primary); }
+.btn.danger { background: var(--card); color: var(--danger); border-color: var(--danger); }
+.btn.small { padding: 4px 10px; font-size: 14px; }
+form.inline { display: inline; }
+label { display: block; font-weight: 600; margin: 12px 0 4px; }
+label.check { font-weight: 400; display: flex; gap: 8px; align-items: center; }
+input[type=text], input[type=password], input[type=date], input[type=time], input[type=number], input[type=search], select, textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff;
+}
+textarea { min-height: 140px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0 16px; }
+.field-error { color: var(--danger); font-size: 14px; margin-top: 4px; }
+.hint { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.form-actions { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 13px; background: var(--ok-bg); color: var(--primary); }
+.badge.warn { background: #fff4d6; color: #7a5b00; }
+.badge.err { background: var(--err-bg); color: var(--danger); }
+.login { max-width: 380px; margin: 60px auto; }
+.token { font-family: ui-monospace, monospace; word-break: break-all; background: #fff4d6; padding: 10px; border-radius: 8px; }
+.thumb { width: 72px; height: 54px; object-fit: cover; border-radius: 6px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.filters input { max-width: 260px; }
