@@ -7,6 +7,7 @@ import { speak, stopSpeaking } from './speech.js';
 import { beep } from './sound.js';
 import { WakeEngine } from './voice/wake.js';
 import { recordUtterance } from './voice/recorder.js';
+import { Avatar, avatarBus } from './avatar.js';
 
 const AUTO_CLOSE_MS = 12000;
 const YES_NO = { yes: ['ano', 'jo', 'jasně', 'určitě', 'potvrzuji', 'můžeš'], no: ['ne', 'nechci', 'zrušit', 'zruš', 'nemusíš'] };
@@ -27,16 +28,18 @@ const root = document.body.appendChild(h('div', { class: 'assistant-root' }));
 
 export function isActive() { return active; }
 
+// Při přechodu na jinou obrazovku (Domů, ťuknutí do lišty…) scénu zavřít, pokud zrovna neposlouchá
+window.addEventListener('hashchange', () => { if (active && !busy && !pendingConfirm) close(); });
+
 export function onStatus(fn) { statusListeners.add(fn); fn(statusText()); return () => statusListeners.delete(fn); }
 function notifyStatus() { const t = statusText(); statusListeners.forEach((fn) => fn(t)); }
 
 function statusText() {
-  if (!engine) return 'Stiskněte a mluvte';
+  if (!engine) return 'Stiskněte Mluvit a řekněte, co potřebujete';
   switch (engine.state) {
-    case 'listening': return `Řekněte „${(cfg.wakePhrases[0] || '').split(' ').map(capitalize).join(' ')}“`;
-    case 'loading': return 'Připravuji poslech…';
-    case 'error': return 'Stiskněte a mluvte';
-    default: return 'Stiskněte a mluvte';
+    case 'listening': return `Řekněte „${(cfg.wakePhrases[0] || '').split(' ').map(capitalize).join(' ')}“ nebo stiskněte Mluvit`;
+    case 'loading': return 'Připravuji se…';
+    default: return 'Stiskněte Mluvit a řekněte, co potřebujete';
   }
 }
 
@@ -72,27 +75,36 @@ async function micStream() {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
 }
 
-// ------------------------------------------------------------------ panel
-const orb = h('div', { class: 'as-orb' }, icon('mic', { size: 56 }));
-const titleEl = h('div', { class: 'as-title' });
-const heardEl = h('div', { class: 'as-heard' });
-const replyEl = h('div', { class: 'as-reply' });
-const extraEl = h('div', { class: 'as-extra' });
+// ------------------------------------------------------------------ scéna asistenta
+// Velký Jiskra vlevo, text a tlačítka vpravo. Stav se přenáší na všechny avatary (avatarBus).
+const stageCanvas = h('canvas', { class: 'avatar-canvas', 'aria-hidden': 'true' });
+const titleEl = h('div', { class: 'stage-title' });
+const heardEl = h('div', { class: 'stage-heard' });
+const replyEl = h('div', { class: 'stage-reply' });
+const extraEl = h('div', { class: 'stage-extra' });
 const actionsEl = h('div', { class: 'actions' });
-const panel = h('div', { class: 'overlay assistant-overlay', onclick: (e) => { if (e.target === panel && !busy) close(); } },
-  h('div', { class: 'dialog assistant-dialog' }, orb, titleEl, heardEl, replyEl, extraEl, actionsEl));
+const panel = h('div', { class: 'stage assistant-stage', role: 'dialog', 'aria-live': 'polite' },
+  stageCanvas,
+  h('div', { class: 'stage-body' }, titleEl, heardEl, replyEl, extraEl, actionsEl));
+let stageAvatar = null;
+const AVATAR_STATE = { listening: 'listening', thinking: 'thinking', confirm: 'speaking', answer: 'speaking', error: 'error', idle: 'idle' };
 
 function open(state) {
   active = true;
   clearTimeout(closeTimer);
-  if (!panel.isConnected) root.append(panel);
+  if (!panel.isConnected) {
+    root.append(panel);
+    stageAvatar ||= new Avatar(stageCanvas);
+    stageAvatar.start();
+  }
   panel.dataset.state = state;
+  avatarBus.set(AVATAR_STATE[state] || 'idle');
 }
 
 function setView({ state, title, heard = '', reply = '', extra = null, actions = [] }) {
   open(state);
   titleEl.textContent = title || '';
-  heardEl.textContent = heard ? `Rozuměl jsem: „${heard}“` : '';
+  heardEl.textContent = heard ? `Slyšel jsem: „${heard}“` : '';
   heardEl.hidden = !heard;
   replyEl.textContent = reply;
   replyEl.hidden = !reply;
@@ -104,7 +116,9 @@ function close() {
   clearTimeout(closeTimer);
   currentRecording?.cancel?.();
   stopSpeaking();
+  stageAvatar?.stop();
   panel.remove();
+  avatarBus.set('idle');
   active = false;
   busy = false;
   if (pendingConfirm) cancelConfirm();
@@ -195,11 +209,12 @@ async function showResult(res, mode) {
     });
   } else {
     setView({ state: res.status === 'ok' ? 'answer' : 'error', title: '', heard: res.heard, reply: res.reply,
-      actions: [mode === 'query' ? retryBtn(mode, 'Zeptat se znovu') : null, closeBtn()].filter(Boolean) });
+      actions: [mode === 'query' ? retryBtn(mode, 'Zeptat se znovu') : null, stopBtn(), closeBtn()].filter(Boolean) });
   }
   busy = true; // během mluvení neposlouchat
   await speak(res.reply);
   busy = false;
+  if (panel.isConnected) avatarBus.set('idle');
   if (pendingConfirm) {
     // Ano/Ne jde říct i hlasem – rozpozná se lokálně, nikam se neposílá
     engine?.setCommands(cookingCommands ? { ...COOKING, ...YES_NO } : YES_NO);
@@ -237,6 +252,7 @@ async function answerConfirm(yes) {
   }
   setView({ state: 'answer', title: '', reply, actions: [closeBtn()] });
   await speak(reply);
+  avatarBus.set('idle');
   busy = false;
   engine?.resume();
   scheduleClose(6000);
@@ -250,8 +266,9 @@ function cancelConfirm() {
   if (c) api.post('assistant_confirm', { token: c.token, answer: 'no' }).catch(() => {});
 }
 
-function setLevel(v) { orb.style.setProperty('--level', String(v)); }
-const closeBtn = () => button('Zavřít', () => close(), { icon: 'x' });
+function setLevel(v) { avatarBus.setLevel(v); }
+const closeBtn = () => button('Hotovo', () => close(), { icon: 'check' });
 const retryBtn = (mode, label = 'Zkusit znovu') => button(label, () => { busy = false; activate('button', mode); }, { cls: 'primary', icon: 'mic' });
+const stopBtn = () => button('Ztišit', () => stopSpeaking(), { icon: 'square-stop' });
 
 export function startDictation() { activate('button', 'dictation'); }

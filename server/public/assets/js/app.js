@@ -64,6 +64,20 @@ async function render() {
 
 window.addEventListener('hashchange', render);
 
+// --------------------------------------------------------------- světlé / tmavé téma
+// Ve dne světlé (čitelnost v osvětlené kuchyni), večer a v noci tmavé.
+const DARK_FROM = 20 * 60;      // 20:00
+const DARK_TO = 6 * 60 + 30;    // 6:30
+function applyTheme() {
+  const d = new Date();
+  const m = d.getHours() * 60 + d.getMinutes();
+  const dark = m >= DARK_FROM || m < DARK_TO;
+  const forced = new URLSearchParams(location.search).get('theme'); // pro test: ?theme=dark
+  document.documentElement.dataset.theme = forced || (dark ? 'dark' : 'light');
+}
+applyTheme();
+setInterval(applyTheme, 60000);
+
 // --------------------------------------------------------------- offline banner
 const banner = document.getElementById('offline-banner');
 onOfflineChange((off) => { banner.hidden = !off; });

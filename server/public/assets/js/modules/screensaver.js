@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import { h, czDayLong, hhmm, setChildren } from '../ui.js';
 import { markActivity } from '../idle.js';
 import { bridge } from '../bridge.js';
+import { avatarBus } from '../avatar.js';
 
 const PHOTO_SECONDS = 12;
 const PHOTOS_REFRESH_MS = 15 * 60 * 1000;
@@ -14,7 +15,7 @@ const layers = [h('div', { class: 'ss-photo' }), h('div', { class: 'ss-photo' })
 const timeEl = h('div', { class: 'ss-time' });
 const dateEl = h('div', { class: 'ss-date' });
 const captionEl = h('div', { class: 'ss-caption' });
-el.append(...layers, h('div', { class: 'ss-info' }, h('div', {}, timeEl, dateEl), captionEl));
+el.append(...layers, h('div', { class: 'ss-info' }, h('div', { class: 'ss-left' }, timeEl, dateEl), captionEl));
 
 let clockTimer = null;
 let photoTimer = null;
@@ -83,6 +84,7 @@ export async function show(mode = 'day') {
   el.classList.toggle('night', mode === 'night');
   el.hidden = false;
   bridge.setBrightness(mode === 'night' ? 0.03 : -1); // v noci ztlumit displej
+  if (mode === 'night') avatarBus.set('sleeping');
   tick();
   clearInterval(clockTimer);
   clockTimer = setInterval(tick, 10000);
@@ -95,7 +97,7 @@ export async function show(mode = 'day') {
 }
 
 export function hide() {
-  if (currentMode === 'night') bridge.setBrightness(-1);
+  if (currentMode === 'night') { bridge.setBrightness(-1); avatarBus.set('idle'); }
   currentMode = null;
   el.hidden = true;
   clearInterval(clockTimer);

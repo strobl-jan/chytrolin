@@ -38,7 +38,7 @@ export default {
         today?.sunrise ? fact('Východ slunce', today.sunrise) : null,
         today?.sunset ? fact('Západ slunce', today.sunset) : null,
       ),
-      h('div', { class: 'weather-source', text: `${w.stale ? 'Starší údaje z' : 'Aktualizováno'} ${fetchedText} · Open-Meteo` }),
+      h('div', { class: 'weather-source', text: `${w.stale ? 'Starší údaje z' : 'Aktualizováno v'} ${fetchedText}, zdroj Open‑Meteo` }),
     );
 
     // Každá třetí hodina, aby se 24 h vešlo bez posouvání a písmo zůstalo velké

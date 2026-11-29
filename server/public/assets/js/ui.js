@@ -103,8 +103,14 @@ export function toast(text, ms = 3000) {
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-export function weatherIcon(name, alt = '') {
-  return h('img', { src: `/assets/icons/weather/${name}.svg`, alt, width: 64, height: 64 });
+/** Ikona počasí (čárová, barva podle textu). name = sun | moon | partly-day | … podle serveru. */
+export function weatherIcon(name, alt = '', size = 64) {
+  const el = svgIcon(`w-${name}`, { size, cls: 'wx' });
+  el.setAttribute('role', 'img');
+  el.removeAttribute('aria-hidden');
+  if (alt) el.setAttribute('aria-label', alt);
+  el.setAttribute('stroke-width', '1.6');
+  return el;
 }
 
 // --------------------------------------------------------------- datum a čas

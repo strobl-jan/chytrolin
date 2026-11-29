@@ -27,8 +27,11 @@ const SHELL_FILES = [
   '/assets/js/voice/recorder.js',
   '/assets/js/voice/distractors.js',
   '/assets/js/voice/mic-worklet.js',
-  '/assets/fonts/inter-latin.woff2',
-  '/assets/fonts/inter-latin-ext.woff2',
+  '/assets/fonts/space-grotesk-latin.woff2',
+  '/assets/fonts/space-grotesk-latin-ext.woff2',
+  '/assets/fonts/atkinson-latin.woff2',
+  '/assets/fonts/atkinson-latin-ext.woff2',
+  '/assets/js/avatar.js',
   '/assets/js/idle.js',
   '/assets/js/reminders.js',
   '/assets/js/speech.js',
@@ -42,8 +45,6 @@ const SHELL_FILES = [
   '/assets/js/modules/cooking.js',
   '/assets/js/modules/screensaver.js',
   '/assets/js/modules/news.js',
-  ...['sun', 'moon', 'partly-day', 'partly-night', 'cloudy', 'fog', 'drizzle', 'rain',
-      'freezing', 'snow', 'showers', 'thunder'].map((n) => `/assets/icons/weather/${n}.svg`),
 ];
 
 self.addEventListener('install', (event) => {
