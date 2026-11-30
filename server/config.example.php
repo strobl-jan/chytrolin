@@ -47,6 +47,8 @@ return [
     // Model ověřen 11/2026: gemini-3.8-flash = stabilní, free tier, vstup audio i obrázky, function calling.
     'GEMINI_API_KEY' => '',
     'GEMINI_MODEL'   => 'gemini-3.8-flash',
+    // Záložní modely, když hlavní vrátí 503/500/504 (přetížení) nebo 429 (limit free tieru je na model).
+    'GEMINI_FALLBACK_MODELS' => ['gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     'GEMINI_API_URL' => 'https://generativelanguage.googleapis.com/v1/interactions',
 
     // Fotky z Google Disku: service account (JSON klíč MIMO public/ a mimo git, např. /etc/chytrolin/drive.json)

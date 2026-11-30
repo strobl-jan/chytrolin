@@ -21,13 +21,63 @@ function gemini_enabled(): bool
     return trim((string) config('GEMINI_API_KEY', '')) !== '';
 }
 
-/** Zavolá Interactions API. Vrací dekódovanou odpověď, při chybě GeminiException. */
+/**
+ * Modely k vyzkoušení v pořadí: GEMINI_MODEL, pak GEMINI_FALLBACK_MODELS.
+ * Záložní model se použije, když hlavní vrátí 503 (přetížení), 500/504 nebo 429 (limit free tieru je na model).
+ */
+function gemini_models(): array
+{
+    $models = [(string) config('GEMINI_MODEL', 'gemini-3.8-flash')];
+    foreach ((array) config('GEMINI_FALLBACK_MODELS', []) as $m) {
+        $m = trim((string) $m);
+        if ($m !== '' && !in_array($m, $models, true)) {
+            $models[] = $m;
+        }
+    }
+    return $models;
+}
+
+/**
+ * Zavolá Interactions API. Vrací dekódovanou odpověď, při chybě GeminiException.
+ * Je-li v $body uvedený 'model', zkusí jen ten (navazující kola jedné konverzace musí zůstat
+ * u stejného modelu – kroky „thought“ nesou podpis konkrétního modelu). Jinak zkouší záložní modely.
+ *
+ * Do odpovědi přidá:
+ *  - '_model'     … model, který odpověděl,
+ *  - '_raw_steps' … kroky dekódované jako objekty (stdClass). Ty se vracejí modelu v dalším kole,
+ *                   protože json_decode(..., true) by z prázdného {} udělal [] a API vrátí 400
+ *                   („Expected an object, got array“ – např. arguments funkce bez parametrů).
+ */
 function gemini_interact(array $body, int $timeout = 40): array
 {
     if (!gemini_enabled()) {
         throw new GeminiException('Chybí GEMINI_API_KEY v config.php', 'config');
     }
-    $body += ['model' => (string) config('GEMINI_MODEL', 'gemini-3.8-flash'), 'store' => false];
+    $models = isset($body['model']) ? [(string) $body['model']] : gemini_models();
+    $last = null;
+    foreach ($models as $i => $model) {
+        try {
+            $data = gemini_request($body + ['model' => $model, 'store' => false], $timeout);
+            $data['_model'] = $model;
+            if ($i > 0) {
+                app_log('info', "Gemini: odpověděl záložní model $model");
+            }
+            return $data;
+        } catch (GeminiException $e) {
+            $last = $e;
+            $retryable = in_array($e->getCode(), [429, 500, 503, 504], true) || $e->kind === 'timeout';
+            if (!$retryable || $i === count($models) - 1) {
+                throw $e;
+            }
+            app_log('warning', "Gemini: model $model selhal ({$e->getMessage()}), zkouším záložní");
+        }
+    }
+    throw $last ?? new GeminiException('Gemini: žádný model', 'error');
+}
+
+/** Jeden HTTP požadavek na Interactions API. */
+function gemini_request(array $body, int $timeout): array
+{
     $json = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $ch = curl_init((string) config('GEMINI_API_URL', 'https://generativelanguage.googleapis.com/v1/interactions'));
     curl_setopt_array($ch, [
@@ -58,6 +108,8 @@ function gemini_interact(array $body, int $timeout = 40): array
         $msg = is_array($data) ? ($data['error']['message'] ?? json_encode($data)) : substr((string) $raw, 0, 300);
         throw new GeminiException("Gemini HTTP $status: $msg", 'error', $status);
     }
+    $obj = json_decode((string) $raw);
+    $data['_raw_steps'] = is_object($obj) && isset($obj->steps) && is_array($obj->steps) ? $obj->steps : [];
     return $data;
 }
 

@@ -273,15 +273,17 @@ function assistant_handle_audio(array $device, string $audio, string $mime, stri
 
     $actions = [];
     $usedTools = [];
+    $model = null;
     $usage = ['in' => 0, 'out' => 0];
     try {
         for ($round = 0; $round < ASSISTANT_MAX_ROUNDS; $round++) {
-            $resp = gemini_interact([
+            $resp = gemini_interact(($model ? ['model' => $model] : []) + [
                 'system_instruction' => assistant_system_prompt(),
                 'input' => $input,
                 'tools' => $tools,
                 'generation_config' => ['thinking_level' => 'low'],
             ]);
+            $model = $resp['_model']; // další kola stejné konverzace u stejného modelu
             $u = gemini_usage($resp);
             $usage['in'] += $u['in'];
             $usage['out'] += $u['out'];
@@ -289,8 +291,9 @@ function assistant_handle_audio(array $device, string $audio, string $mime, stri
             if (!$calls) {
                 break;
             }
-            // Bezstavový režim: vrátit modelu jeho kroky přesně jak přišly + výsledky nástrojů
-            foreach ($resp['steps'] ?? [] as $step) {
+            // Bezstavový režim: vrátit modelu jeho kroky přesně jak přišly + výsledky nástrojů.
+            // Bereme je jako objekty z původního JSONu, aby prázdné {} nezměnilo na [] (jinak HTTP 400).
+            foreach ($resp['_raw_steps'] ?? [] as $step) {
                 $input[] = $step;
             }
             foreach ($calls as $call) {
