@@ -47,15 +47,28 @@ object Kiosk {
         }
     }
 
+    /** Po servisním odchodu (PIN) se aplikace znovu nepřipne, dokud se nerestartuje. */
+    @Volatile private var suspended = false
+    @Volatile private var pinAsked = false
+
+    /**
+     * Device owner → plný kiosk (lock task bez dotazu).
+     * Bez device ownera → Androidí „Připnutí aplikace“: systém se jednou zeptá, pak se z aplikace
+     * omylem neodejde (odepnutí jen záměrně podržením Zpět + Přehled). Ptáme se jen jednou za spuštění.
+     */
     fun enterLockTask(activity: Activity) {
+        if (suspended) return
         val dpm = activity.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        if (dpm.isLockTaskPermitted(activity.packageName) && am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
-            try { activity.startLockTask() } catch (e: Exception) { Log.e(MainActivity.TAG, "startLockTask", e) }
-        }
+        if (am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) return
+        val permitted = dpm.isLockTaskPermitted(activity.packageName)
+        if (!permitted && pinAsked) return
+        pinAsked = true
+        try { activity.startLockTask() } catch (e: Exception) { Log.e(MainActivity.TAG, "startLockTask", e) }
     }
 
     fun leaveLockTask(activity: Activity) {
+        suspended = true
         try { activity.stopLockTask() } catch (e: Exception) { Log.e(MainActivity.TAG, "stopLockTask", e) }
         val dpm = activity.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         if (dpm.isDeviceOwnerApp(activity.packageName)) {

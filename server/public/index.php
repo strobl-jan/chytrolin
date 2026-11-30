@@ -22,6 +22,14 @@ if (isset($_GET['pair'])) {
     }
     $pairError = 'Párovací odkaz je neplatný nebo zařízení bylo smazáno.';
 }
+// Párování 6místným kódem z administrace
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['pair_code'])) {
+    $pairError = device_pair_with_code((string) $_POST['pair_code']);
+    if ($pairError === null) {
+        header('Location: /');
+        exit;
+    }
+}
 
 $device = current_device();
 if ($device) {
@@ -44,8 +52,13 @@ $v = rawurlencode($version);
 <body>
 <?php if (!$device): ?>
   <main class="pair-screen">
-    <h1>Tablet není spárovaný</h1>
-    <p><?= e($pairError ?? 'Otevřete na tomto zařízení párovací odkaz z administrace (Zařízení → Přidat).') ?></p>
+    <h1>Spárování tabletu</h1>
+    <p>V administraci otevřete <strong>Zařízení</strong>, vytvořte párovací kód a zadejte ho sem.</p>
+    <form method="post" action="/" class="pair-form">
+      <input class="text-input pair-input" id="pair_code" name="pair_code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" placeholder="000 000" required autofocus>
+      <button class="btn primary" type="submit">Spárovat</button>
+    </form>
+    <?php if (!empty($pairError)): ?><p class="pair-error"><?= e($pairError) ?></p><?php endif; ?>
   </main>
 <?php else: ?>
   <div id="offline-banner" class="offline-banner" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 5-2.6M14.5 10a10 10 0 0 1 4.5 2.5"/></svg>Bez internetu – ukazuji uložené údaje</div>

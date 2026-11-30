@@ -16,6 +16,11 @@ if (request_method() === 'POST') {
             [mb_substr($name, 0, 100), device_token_hash($token), db_datetime(now())]);
         // Token ukážeme jen jednou – v DB je pouze jeho hash
         $_SESSION['new_device_token'] = $token;
+        $_SESSION['new_pair_code'] = device_new_pair_code((int) db()->lastInsertId());
+        redirect('/admin/devices.php?new=1');
+    } elseif ($do === 'pair_code') {
+        $_SESSION['new_pair_code'] = device_new_pair_code($deviceId);
+        $_SESSION['new_pair_device'] = $deviceId;
         redirect('/admin/devices.php?new=1');
     } elseif ($do === 'reload') {
         db_query("UPDATE devices SET pending_action = 'reload' WHERE id = ?", [$deviceId]);
@@ -33,9 +38,11 @@ if (request_method() === 'POST') {
     redirect('/admin/devices.php');
 }
 
-if (isset($_GET['new']) && !empty($_SESSION['new_device_token'])) {
-    $newToken = $_SESSION['new_device_token'];
-    unset($_SESSION['new_device_token']);
+$newCode = null;
+if (isset($_GET['new'])) {
+    $newToken = $_SESSION['new_device_token'] ?? null;
+    $newCode = $_SESSION['new_pair_code'] ?? null;
+    unset($_SESSION['new_device_token'], $_SESSION['new_pair_code'], $_SESSION['new_pair_device']);
 }
 
 $devices = db_all('SELECT * FROM devices ORDER BY name');
@@ -43,9 +50,16 @@ admin_header('Zařízení', $admin);
 ?>
 <h1>Zařízení</h1>
 
+<?php if ($newCode): ?>
+<div class="card">
+  <strong>Párovací kód</strong> (platí 30 minut, jen jednou):
+  <p class="pair-code"><?= e(substr($newCode, 0, 3) . ' ' . substr($newCode, 3)) ?></p>
+  <p class="hint">Otevřete Chytrolín na tabletu – ukáže obrazovku „Spárování tabletu“ – a zadejte tento kód.</p>
+</div>
+<?php endif; ?>
 <?php if ($newToken): $url = rtrim((string) config('BASE_URL'), '/') . '/?pair=' . $newToken; ?>
 <div class="card">
-  <strong>Zařízení přidáno.</strong> Otevřete na tabletu tento odkaz (zobrazuje se jen teď):
+  <strong>Alternativa – odkaz</strong> (pro prohlížeč v počítači; zobrazuje se jen teď):
   <p class="token"><?= e($url) ?></p>
   <p class="hint">Do Android aplikace se token předá při instalaci (viz docs/TABLET_SETUP.md):<br>
   <code>adb shell am start -n cz.vaswebar.chytrolin/.MainActivity --es pair <?= e($newToken) ?></code></p>
@@ -67,6 +81,8 @@ admin_header('Zařízení', $admin);
         <button class="btn small" type="submit">Obnovit tablet</button></form>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="update_apk"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
         <button class="btn small secondary" type="submit">Aktualizovat APK</button></form>
+      <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="pair_code"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
+        <button class="btn small secondary" type="submit" title="Spárovat znovu (např. po přeinstalaci)">Párovací kód</button></form>
       <form method="post" data-confirm="Smazat zařízení „<?= e($d['name']) ?>“? Tablet bude potřeba spárovat znovu.">
         <?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $d['id'] ?>">
         <button class="btn small danger" type="submit">Smazat</button></form>

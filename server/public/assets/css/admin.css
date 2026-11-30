@@ -63,3 +63,4 @@ textarea { min-height: 140px; }
 .photo-cell.off img { opacity: .35; }
 .ph-skip { height: 120px; display: grid; place-items: center; text-align: center; font-size: 13px; color: var(--muted); background: var(--bg); border-radius: 8px; padding: 8px; }
 .ph-meta { font-size: 13px; color: var(--muted); }
+.pair-code { font-family: "Space Grotesk", sans-serif; font-size: 44px; font-weight: 600; letter-spacing: .12em; margin: 8px 0; }

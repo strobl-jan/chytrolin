@@ -33,6 +33,40 @@ function device_token_from_request(): ?string
     return preg_match('/^[a-f0-9]{48}$/', $cookie) ? $cookie : null;
 }
 
+/** Nový 6místný párovací kód pro zařízení (platí 30 minut). Vrací kód v čitelné podobě. */
+function device_new_pair_code(int $deviceId): string
+{
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    db_query('UPDATE devices SET pair_code_hash = ?, pair_code_expires = ? WHERE id = ?',
+        [hash('sha256', $code), db_datetime(now()->modify('+30 minutes')), $deviceId]);
+    return $code;
+}
+
+/**
+ * Spáruje zařízení kódem: vydá nový token (starý přestane platit) a uloží ho do cookie.
+ * Vrací null při úspěchu, jinak chybovou hlášku.
+ */
+function device_pair_with_code(string $code): ?string
+{
+    if (($wait = login_locked_seconds()) > 0) {
+        return 'Příliš mnoho pokusů. Zkuste to za ' . ceil($wait / 60) . ' min.';
+    }
+    $code = preg_replace('/\D/', '', $code) ?? '';
+    $device = strlen($code) === 6
+        ? db_one('SELECT id FROM devices WHERE pair_code_hash = ? AND pair_code_expires > ?', [hash('sha256', $code), db_datetime(now())])
+        : null;
+    if (!$device) {
+        login_register_failure('pair_code');
+        return 'Kód nesedí nebo už vypršel. Vytvořte v administraci nový.';
+    }
+    login_reset_failures();
+    $token = device_generate_token();
+    db_query('UPDATE devices SET token_hash = ?, pair_code_hash = NULL, pair_code_expires = NULL WHERE id = ?',
+        [device_token_hash($token), $device['id']]);
+    device_set_cookie($token);
+    return null;
+}
+
 function device_by_token(string $token): ?array
 {
     return db_one('SELECT * FROM devices WHERE token_hash = ?', [device_token_hash($token)]);

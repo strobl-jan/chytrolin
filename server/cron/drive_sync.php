@@ -9,6 +9,9 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../src/bootstrap.php';
 
+if (trim((string) config('DRIVE_FOLDER_ID', '')) === '') {
+    exit(0); // Google Disk není nastavený – fotky jsou zatím jinak (nic nelogovat)
+}
 $lock = fopen(storage_path('cache/drive_sync.lock'), 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     echo "Synchronizace už běží.\n";

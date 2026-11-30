@@ -28,7 +28,11 @@ admin_header('Fotky', $admin);
 ?>
 <h1>Rodinné fotky</h1>
 <div class="card">
-  Zdroj: sdílená složka na Google Disku (<code><?= e(config('DRIVE_FOLDER_ID') ?: 'nenastaveno') ?></code>), synchronizace každých 15 minut.<br>
+  <?php if (!config('DRIVE_FOLDER_ID')): ?>
+    <span class="badge warn">Google Disk není nastavený</span> – fotky zatím nemají zdroj (DRIVE_FOLDER_ID v config.php).<br>
+  <?php else: ?>
+  Zdroj: sdílená složka na Google Disku (<code><?= e(config('DRIVE_FOLDER_ID')) ?></code>), synchronizace každých 15 minut.<br>
+  <?php endif; ?>
   <?php if ($status): ?>
     Poslední synchronizace <?= e(date('j. n. G:i', (int) $status['at'])) ?>:
     <?= $status['ok'] ? '<span class="badge">OK</span>' : '<span class="badge err">chyba</span> ' . e($status['error'] ?? '') ?>

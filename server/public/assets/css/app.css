@@ -435,6 +435,10 @@ img { display: block; max-width: 100%; }
 .pair-screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px; text-align: center; }
 .pair-screen h1 { font-size: 44px; }
 .pair-screen p { font-size: 26px; color: var(--ink-2); max-width: 760px; }
+.pair-form { display: flex; gap: 16px; align-items: center; }
+.pair-input { width: 320px; text-align: center; font-family: var(--font-display); font-size: 48px; font-weight: 600; letter-spacing: 0.12em; min-height: 104px; }
+.pair-form .btn { min-height: 104px; }
+.pair-error { color: var(--holiday) !important; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
