@@ -112,6 +112,8 @@ function radar_frames(): array
             'bounds' => RADAR_BOUNDS,
             'updated' => date('c'),
             'stale' => !$frames,
+            // podíl plochy Česka, kde radar v posledním měření vidí srážky (0–1)
+            'rain_cz' => $frames ? radar_rain_share("$dir/" . end($frames)['file']) : null,
         ];
         if ($frames || !$index) {
             file_put_contents($indexFile, json_encode(['checked' => time(), 'data' => $data]), LOCK_EX);
@@ -148,6 +150,37 @@ function radar_clean_png(string $png): string
     imagepng($img, null, 6);
     imagedestroy($img);
     return (string) ob_get_clean();
+}
+
+/** Výřez Česka na mapě radaru (pro přiblížení a pro zjištění, jestli někde prší). */
+const RADAR_CZ = ['west' => 12.05, 'east' => 18.90, 'south' => 48.52, 'north' => 51.08];
+
+/** Kolik procent plochy Česka (obdélník) má na snímku nějaké srážky. */
+function radar_rain_share(string $file): ?float
+{
+    if (!function_exists('imagecreatefrompng') || !($img = @imagecreatefrompng($file))) {
+        return null;
+    }
+    $w = imagesx($img);
+    $h = imagesy($img);
+    $b = RADAR_BOUNDS;
+    $c = RADAR_CZ;
+    $fx = static fn ($lon) => ($lon - $b['west']) / ($b['east'] - $b['west']) * $w;
+    $fy = static fn ($lat) => (merc_y($lat, 0) - merc_y($b['north'], 0)) / (merc_y($b['south'], 0) - merc_y($b['north'], 0)) * $h;
+    [$x0, $x1, $y0, $y1] = [(int) $fx($c['west']), (int) $fx($c['east']), (int) $fy($c['north']), (int) $fy($c['south'])];
+    $rain = 0;
+    $all = 0;
+    for ($y = $y0; $y < $y1; $y += 2) {
+        for ($x = $x0; $x < $x1; $x += 2) {
+            $all++;
+            $a = imagecolorsforindex($img, imagecolorat($img, $x, $y))['alpha'];
+            if ($a < 100) {
+                $rain++;
+            }
+        }
+    }
+    imagedestroy($img);
+    return $all ? round($rain / $all, 4) : null;
 }
 
 /** Smaže složku i s podsložkami (zbytky dřívějších předpovědí). */

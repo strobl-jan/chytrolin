@@ -5,4 +5,4 @@ require __DIR__ . '/../../src/bootstrap.php';
 api_boot();
 require_device();
 json_out(radar_frames() + ['basemap' => ['light' => '/api/radar_img.php?basemap=light', 'dark' => '/api/radar_img.php?basemap=dark'],
-    'attribution' => 'Radar © ČHMÚ · mapa © přispěvatelé OpenStreetMap']);
+    'cz' => RADAR_CZ, 'attribution' => 'Radar © ČHMÚ · mapa © přispěvatelé OpenStreetMap']);

@@ -95,6 +95,9 @@ self.addEventListener('fetch', (event) => {
 
   // Soubory aplikace: cache podle cesty (bez ?v=), jinak síť
   event.respondWith((async () => {
+    // Stránka nové verze (?v=jiná) nesmí dostat soubory staré verze z cache
+    const v = url.searchParams.get('v');
+    if (v && v !== VERSION) return fetch(req);
     const cache = await caches.open(SHELL_CACHE);
     const hit = await cache.match(url.pathname);
     if (hit) return hit;
