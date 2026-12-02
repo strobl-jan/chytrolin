@@ -16,6 +16,13 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 4. **Fotky, zprávy, hledání** – hotovo: synchronizace z Google Disku, dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
 5. **Nouze (ntfy)** – čeká na rozhodnutí.
 
+**Verze 3 (12/2026)** – nový vzhled a „mini televize“:
+- levé menu se vším, karty z mléčného skla nad obrázkem pozadí (výchozí krajina, vlastní fotka v adminu → Nápady a média → Pozadí), světle zelený akcent, písmo Inter, večer tmavá varianta;
+- Chytrolín tyká, mluví v malém panelu vedle menu (obrazovka zůstává vidět), po otázce poslouchá dál bez oslovení, mluví přirozeným hlasem (Gemini TTS, záložně hlas Androidu) a během rozhovoru ztlumí rádio / pozastaví video;
+- **Co uvařit**: vlastní databáze 99 nápadů (ne receptů) s rychlými filtry a náhodným výběrem, také hlasem („co mám uvařit z kuřete?“);
+- **Radar** ČHMÚ (poslední hodina po 5 min) na ztlumené mapě OpenStreetMap;
+- **Rádio** (9 ověřených HTTPS streamů, hraje dál v mini přehrávači v menu) a **Videa** (hledání na YouTube přes SearXNG, přehrávač youtube-nocookie, oblíbená videa z adminu). Obojí jde i hlasem („pusť Dvojku“, „pusť dechovku“).
+
 ## Co bylo ověřeno (11/2026)
 - **Open-Meteo**: parametry, WMO kódy, podmínky (nekomerční, < 10 000 volání/den, CC BY 4.0). Pozor: při `timezone`
   API ignoruje přechod letní/zimní čas → používáme `timeformat=unixtime` a čas převádíme v PHP.
@@ -36,6 +43,11 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - **Hlas**: Android WebView nemusí umět `speechSynthesis`, proto aplikace čte přes nativní Android TextToSpeech (most),
   záložně přes prohlížeč. Na tabletu je potřeba stáhnout český hlas (TABLET_SETUP krok 7).
 - **CSP** tabletu povoluje `unsafe-eval` + `wasm-unsafe-eval` + `worker-src blob:` – vyžaduje to Vosk (WASM ve workeru).
+  Od v3 navíc `media-src https:` (streamy rádií), `frame-src https://www.youtube-nocookie.com` a `img-src https://i.ytimg.com` (náhledy videí).
+- **Radar bez předpovědi**: předpovědní snímky ČHMÚ (`fct_maxz`) mají hlavičku a legendu a nesedí na mapu, proto ukazujeme jen poslední hodinu měření.
+  Podkladová mapa je z OpenStreetMap (CARTO od 12/2026 chce API klíč); složí se jednou a uloží.
+- **Navazující poslech**: po odpovědi, která čeká na reakci, mikrofon ~5 s poslouchá bez oslovení (nahrávka jde ven jen když někdo mluví).
+  Je to přímé pokračování rozhovoru, který začal oslovením nebo tlačítkem – v duchu pravidla „zvuk ven až po oslovení“. Kdyby to Jan nechtěl, stačí v `assistant.js` nastavit `MAX_FOLLOW_UPS = 0`.
 - **Domovská obrazovka**: místo dlaždice „Přidat“ jsou Zprávy; přidání události je v Kalendáři (tlačítko nahoře).
 - **Fotky** na domovské obrazovce jsou v kartě s hodinami (bez textu přes fotku); ťuknutím se spustí prezentace.
 - Připomínky běží bez cronu (tablet se ptá serveru každých 30 s).

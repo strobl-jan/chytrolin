@@ -1,4 +1,4 @@
-// Připomínky: velké okno přes celou obrazovku + zvuk + přečtení nahlas.
+// Připomínky: výrazné okno uprostřed obrazovky + zvuk + přečtení nahlas.
 // Zavírá se jen tlačítkem „Rozumím“. Server se ptáme každých 30 s.
 
 import { api } from './api.js';
@@ -63,17 +63,16 @@ function showNext() {
 
   const r = current;
   const canvas = h('canvas', { class: 'avatar-canvas', 'aria-hidden': 'true' });
-  const stage = h('div', { class: 'stage reminder-stage', role: 'alertdialog', 'aria-labelledby': 'reminder-title' },
-    canvas,
-    h('div', { class: 'stage-body' },
-      h('div', { class: 'stage-kicker', text: 'Připomínka' }),
-      h('div', { class: 'stage-title', id: 'reminder-title', text: r.title }),
-      h('div', { class: 'stage-when', text: capitalizeFirst(r.when_text) }),
-      r.note ? h('div', { class: 'stage-note', text: r.note }) : null,
+  const stage = h('div', { class: 'overlay' },
+    h('div', { class: 'dialog reminder-dialog', role: 'alertdialog', 'aria-labelledby': 'reminder-title' },
+      h('div', { class: 'kicker' }, canvas, 'Připomínka'),
+      h('div', { class: 'title', id: 'reminder-title', text: r.title }),
+      h('div', { class: 'when', text: capitalizeFirst(r.when_text) }),
+      r.note ? h('div', { class: 'note', text: r.note }) : null,
       h('div', { class: 'actions' },
-        button('Rozumím', () => acknowledge(r), { cls: 'primary wide', icon: 'check' }),
+        button('Přečíst', () => readOut(r), { icon: 'speaker', cls: 'quiet' }),
         button('Za 10 minut', () => snooze(r), { icon: 'clock' }),
-        button('Přečíst', () => readOut(r), { icon: 'speaker' }),
+        button('Rozumím', () => acknowledge(r), { cls: 'primary', icon: 'check' }),
       ),
     ),
   );

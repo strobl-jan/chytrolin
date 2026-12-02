@@ -26,7 +26,7 @@ export default {
     root.append(
       topbar('Recepty', { extra: [button('Nadiktovat recept', startDictation, { icon: 'mic' })] }),
       h('div', { class: 'recipes-tools' },
-        h('div', { class: 'search-box' }, icon('search', { size: 30 }), search),
+        h('div', { class: 'search-box' }, icon('search', { size: 22 }), search),
         button('Hledat', () => doSearch(), { cls: 'primary', icon: 'search' }),
         clearBtn),
       categories,
@@ -83,8 +83,8 @@ export default {
 function card(r) {
   const photo = h('div', { class: 'photo', 'aria-hidden': 'true' });
   if (r.photo) photo.style.backgroundImage = `url("${r.photo}")`;
-  else photo.append(icon('recipes', { size: 48 }));
-  return h('button', { type: 'button', class: 'recipe-card', onclick: () => go(`recipe/${r.id}`) },
+  else photo.append(icon('recipes', { size: 36 }));
+  return h('button', { type: 'button', class: 'card recipe-card', onclick: () => go(`recipe/${r.id}`) },
     photo,
     h('div', { class: 'body' },
       h('div', { class: 'title', text: r.title }),

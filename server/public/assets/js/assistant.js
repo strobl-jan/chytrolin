@@ -1,63 +1,66 @@
-// Hlasový asistent na tabletu: oslovení (offline) → nahrání dotazu → server (Gemini) → odpověď nahlas.
-// Zvuk odchází ze zařízení jen po oslovení nebo po stisku „Mluvit“.
+// Chytrolín – hlasový asistent ve stylu „Jarvise“.
+// Oslovení (offline, Vosk) → nahrávka → server (Gemini) → odpověď přirozeným hlasem.
+// Rozhovor běží v malém skleněném panelu vedle menu; obsah obrazovky zůstává vidět.
+// Po odpovědi, která čeká na reakci, mikrofon chvíli poslouchá dál bez oslovení (navazující dotaz).
+// Zvuk odchází ze zařízení jen po oslovení, po stisku „Mluvit“ nebo v navazujícím poslechu hned po odpovědi.
 
 import { api } from './api.js';
-import { h, button, icon, go, setChildren, capitalize } from './ui.js';
-import { speak, stopSpeaking } from './speech.js';
+import { h, button, go, setChildren } from './ui.js';
+import { speak, stopSpeaking, setNaturalVoice } from './speech.js';
 import { beep } from './sound.js';
 import { WakeEngine } from './voice/wake.js';
 import { recordUtterance } from './voice/recorder.js';
-import { Avatar, avatarBus } from './avatar.js';
+import { avatarBus } from './avatar.js';
+import * as player from './player.js';
 
-const AUTO_CLOSE_MS = 12000;
+const AUTO_CLOSE_MS = 9000;
+const MAX_FOLLOW_UPS = 4;
+const MAX_BUBBLES = 8;
 const YES_NO = { yes: ['ano', 'jo', 'jasně', 'určitě', 'potvrzuji', 'můžeš'], no: ['ne', 'nechci', 'zrušit', 'zruš', 'nemusíš'] };
 const COOKING = { next: ['další', 'dál', 'dále'], prev: ['zpátky', 'zpět', 'předchozí'], read: ['přečti', 'přečíst', 'čti'] };
 
 let engine = null;
 let cfg = null;
 let busy = false;
-let active = false;
+let open = false;
 let cookingCommands = false;
 let pendingConfirm = null;
 let closeTimer = null;
 let currentRecording = null;
+let followUps = 0;
 let getScreen = () => 'home';
 const statusListeners = new Set();
 
-const root = document.body.appendChild(h('div', { class: 'assistant-root' }));
+export function isActive() { return open; }
 
-export function isActive() { return active; }
-
-// Při přechodu na jinou obrazovku (Domů, ťuknutí do lišty…) scénu zavřít, pokud zrovna neposlouchá
-window.addEventListener('hashchange', () => { if (active && !busy && !pendingConfirm) close(); });
-
+// ------------------------------------------------------------------ stav pro menu (dock)
+let dockState = 'idle';
 export function onStatus(fn) { statusListeners.add(fn); fn(statusText()); return () => statusListeners.delete(fn); }
 function notifyStatus() { const t = statusText(); statusListeners.forEach((fn) => fn(t)); }
-
 function statusText() {
-  if (!engine) return 'Stiskněte Mluvit a řekněte, co potřebujete';
-  switch (engine.state) {
-    case 'listening': return `Řekněte „${(cfg.wakePhrases[0] || '').split(' ').map(capitalize).join(' ')}“ nebo stiskněte Mluvit`;
-    case 'loading': return 'Připravuji se…';
-    default: return 'Stiskněte Mluvit a řekněte, co potřebujete';
-  }
+  if (dockState === 'listening') return 'Poslouchám…';
+  if (dockState === 'thinking') return 'Přemýšlím…';
+  if (dockState === 'speaking') return 'Mluvím…';
+  if (engine?.state === 'loading') return 'Připravuji se…';
+  if (engine?.state === 'listening') return `Řekni „${cfg.wakePhrases[0] || cfg.assistantName}“`;
+  return 'Ťukni a mluv';
 }
 
 export async function initAssistant(config, { screen }) {
   cfg = config;
   getScreen = screen;
+  setNaturalVoice(config.naturalVoice);
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
   engine = new WakeEngine({ phrases: config.wakePhrases, threshold: config.wakeThreshold, grammar: config.wakeGrammar || [] });
   engine.addEventListener('state', notifyStatus);
   engine.addEventListener('wake', () => activate('wake'));
   engine.addEventListener('command', (e) => onCommand(e.detail.command));
-  // Start až chvíli po načtení, ať se nejdřív vykreslí obrazovka
   setTimeout(() => engine.start(), 1500);
 }
 
 function onCommand(cmd) {
   if (pendingConfirm && (cmd === 'yes' || cmd === 'no')) { answerConfirm(cmd === 'yes'); return; }
-  if (cookingCommands && !active && window.chytrolinCooking) {
+  if (cookingCommands && !busy && window.chytrolinCooking) {
     if (cmd === 'next') window.chytrolinCooking.next();
     if (cmd === 'prev') window.chytrolinCooking.prev();
     if (cmd === 'read') window.chytrolinCooking.read();
@@ -67,7 +70,11 @@ function onCommand(cmd) {
 /** Vařicí režim zapíná krátké povely bez oslovení (zpracují se jen lokálně). */
 export function setCookingCommands(on) {
   cookingCommands = on;
-  engine?.setCommands(on ? { ...COOKING, ...(pendingConfirm ? YES_NO : {}) } : (pendingConfirm ? YES_NO : null));
+  applyCommands();
+}
+function applyCommands() {
+  const cmds = { ...(cookingCommands ? COOKING : {}), ...(pendingConfirm ? YES_NO : {}) };
+  engine?.setCommands(Object.keys(cmds).length ? cmds : null);
 }
 
 async function micStream() {
@@ -75,53 +82,69 @@ async function micStream() {
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
 }
 
-// ------------------------------------------------------------------ scéna asistenta
-// Velký Jiskra vlevo, text a tlačítka vpravo. Stav se přenáší na všechny avatary (avatarBus).
-const stageCanvas = h('canvas', { class: 'avatar-canvas', 'aria-hidden': 'true' });
-const titleEl = h('div', { class: 'stage-title' });
-const heardEl = h('div', { class: 'stage-heard' });
-const replyEl = h('div', { class: 'stage-reply' });
-const extraEl = h('div', { class: 'stage-extra' });
-const actionsEl = h('div', { class: 'actions' });
-const panel = h('div', { class: 'stage assistant-stage', role: 'dialog', 'aria-live': 'polite' },
-  stageCanvas,
-  h('div', { class: 'stage-body' }, titleEl, heardEl, replyEl, extraEl, actionsEl));
-let stageAvatar = null;
-const AVATAR_STATE = { listening: 'listening', thinking: 'thinking', confirm: 'speaking', answer: 'speaking', error: 'error', idle: 'idle' };
+// ------------------------------------------------------------------ panel konverzace
+const stateEl = h('div', { class: 'ap-state' }, h('i', { class: 'dot' }), h('span'));
+const logEl = h('div', { class: 'ap-log', 'aria-live': 'polite' });
+const levelBar = h('i');
+const levelEl = h('div', { class: 'ap-level', hidden: true }, levelBar);
+const extraEl = h('div');
+const actionsEl = h('div', { class: 'ap-actions' });
+const panel = h('section', { class: 'assistant-panel glass', role: 'dialog', 'aria-label': 'Rozhovor s Chytrolínem' },
+  h('div', { class: 'ap-head' }, stateEl,
+    button('', () => close(), { icon: 'x', iconSize: 22, cls: 'quiet', ariaLabel: 'Zavřít' })),
+  logEl, levelEl, extraEl, actionsEl);
 
-function open(state) {
-  active = true;
-  clearTimeout(closeTimer);
-  if (!panel.isConnected) {
-    root.append(panel);
-    stageAvatar ||= new Avatar(stageCanvas);
-    stageAvatar.start();
+const STATE_LABEL = { listening: 'Poslouchám', thinking: 'Přemýšlím', speaking: 'Mluvím', confirm: 'Čekám na potvrzení', idle: '', error: 'Něco se pokazilo' };
+const AVATAR_STATE = { listening: 'listening', thinking: 'thinking', speaking: 'speaking', confirm: 'speaking', error: 'error', idle: 'idle' };
+
+function setState(state) {
+  if (!open) {
+    open = true;
+    document.body.append(panel);
+    player.duck(true);
   }
+  clearTimeout(closeTimer);
   panel.dataset.state = state;
+  stateEl.lastChild.textContent = STATE_LABEL[state] ?? '';
+  stateEl.hidden = !STATE_LABEL[state];
+  levelEl.hidden = state !== 'listening';
   avatarBus.set(AVATAR_STATE[state] || 'idle');
+  dockState = state;
+  notifyStatus();
 }
 
-function setView({ state, title, heard = '', reply = '', extra = null, actions = [] }) {
-  open(state);
-  titleEl.textContent = title || '';
-  heardEl.textContent = heard ? `Slyšel jsem: „${heard}“` : '';
-  heardEl.hidden = !heard;
-  replyEl.textContent = reply;
-  replyEl.hidden = !reply;
-  setChildren(extraEl, extra);
-  setChildren(actionsEl, ...actions);
+function bubble(text, who) {
+  const el = h('div', { class: `bubble ${who}`, text });
+  logEl.append(el);
+  while (logEl.children.length > MAX_BUBBLES) logEl.firstChild.remove();
+  logEl.scrollTop = logEl.scrollHeight;
+  return el;
 }
+
+function typing() {
+  const el = h('div', { class: 'bubble bot typing' }, h('i'), h('i'), h('i'));
+  logEl.append(el);
+  logEl.scrollTop = logEl.scrollHeight;
+  return el;
+}
+
+function setActions(...btns) { setChildren(actionsEl, ...btns); actionsEl.hidden = !btns.filter(Boolean).length; }
 
 function close() {
   clearTimeout(closeTimer);
   currentRecording?.cancel?.();
   stopSpeaking();
-  stageAvatar?.stop();
-  panel.remove();
-  avatarBus.set('idle');
-  active = false;
-  busy = false;
   if (pendingConfirm) cancelConfirm();
+  panel.remove();
+  logEl.replaceChildren();
+  setChildren(extraEl);
+  open = false;
+  busy = false;
+  followUps = 0;
+  dockState = 'idle';
+  avatarBus.set('idle');
+  player.duck(false);
+  notifyStatus();
   engine?.resume();
 }
 
@@ -131,144 +154,172 @@ function scheduleClose(ms = AUTO_CLOSE_MS) {
 }
 
 // ------------------------------------------------------------------ dotaz
-/** Spustí poslech dotazu. source: wake | button */
+/** Spustí poslech. source: wake | button | follow ; mode: query | dictation */
 export async function activate(source = 'button', mode = 'query') {
   if (busy) return;
+  if (open && source === 'button' && dockState === 'speaking') { stopSpeaking(); return; }
   busy = true;
-  pendingConfirm = null;
+  if (source !== 'follow') followUps = 0;
+  if (pendingConfirm) cancelConfirm();
   engine?.pause();
   stopSpeaking();
   const dictation = mode === 'dictation';
-  setView({
-    state: 'listening',
-    title: dictation ? 'Diktujte recept…' : 'Poslouchám…',
-    reply: dictation ? 'Začněte názvem, pak suroviny a postup. Až skončíte, stiskněte Hotovo.' : '',
-    actions: [
-      dictation ? button('Hotovo', () => currentRecording?.stop(), { cls: 'primary', icon: 'check' }) : null,
-      button('Zrušit', () => close(), { icon: 'x' }),
-    ].filter(Boolean),
-  });
-  beep();
+  setState('listening');
+  setChildren(extraEl, dictation ? h('div', { class: 'ap-confirm', text: 'Začni názvem receptu, pak suroviny a postup. Až skončíš, ťukni na Hotovo.' }) : null);
+  setActions(dictation ? button('Hotovo', () => currentRecording?.stop(), { cls: 'primary', icon: 'check' }) : null);
+  if (source !== 'follow') beep();
 
   let blob = null;
   try {
     const stream = await micStream();
-    await new Promise((r) => setTimeout(r, 250)); // ať se do nahrávky nedostane pípnutí
+    await new Promise((r) => setTimeout(r, source === 'follow' ? 120 : 250));
     currentRecording = recordUtterance(stream, dictation
       ? { maxMs: 180000, silenceMs: 4500, noSpeechMs: 10000, onLevel: setLevel }
-      : { maxMs: 20000, silenceMs: 1400, noSpeechMs: 6000, onLevel: setLevel });
+      : { maxMs: 20000, silenceMs: 1300, noSpeechMs: source === 'follow' ? 5000 : 6000, onLevel: setLevel });
     blob = await currentRecording.promise;
   } catch (e) {
     busy = false;
-    setView({ state: 'error', title: 'Mikrofon nejde použít', reply: 'Zkontrolujte prosím povolení mikrofonu.', actions: [closeBtn()] });
+    setState('error');
+    bubble('Nemůžu použít mikrofon. Zkontroluj prosím jeho povolení.', 'bot');
     scheduleClose(6000);
     return;
   } finally {
     currentRecording = null;
     setLevel(0);
   }
-  if (!active) { busy = false; return; } // zavřeno během nahrávání
+  if (!open) { busy = false; return; }
   if (!blob) {
     busy = false;
-    setView({ state: 'idle', title: 'Nic jsem neslyšel', reply: 'Zkuste to prosím znovu.', actions: [retryBtn(mode), closeBtn()] });
+    if (source === 'follow') { close(); return; } // na navazující otázku už nikdo nereagoval
+    setState('idle');
+    bubble('Nic jsem neslyšel.', 'bot');
+    setActions(retryBtn(mode));
     scheduleClose(5000);
     return;
   }
 
-  setView({ state: 'thinking', title: dictation ? 'Zpracovávám recept…' : 'Přemýšlím…', actions: [closeBtn()] });
+  setState('thinking');
+  setActions();
+  const meBubble = bubble('…', 'me');
+  const dots = typing();
   let res;
   try {
     res = await api.upload('assistant', { audio: blob, mime: blob.type || 'audio/webm', mode, screen: getScreen() });
   } catch (e) {
+    dots.remove();
+    meBubble.remove();
     busy = false;
-    setView({ state: 'error', title: 'Teď mi to nejde', reply: e.message, actions: [retryBtn(mode), closeBtn()] });
-    await speak(e.message);
+    setState('error');
+    bubble(e.message, 'bot');
+    setActions(retryBtn(mode));
     scheduleClose();
     return;
   }
+  dots.remove();
+  if (res.heard) meBubble.textContent = res.heard; else meBubble.remove();
   await showResult(res, mode);
 }
 
 async function showResult(res, mode) {
   const confirm = res.actions.find((a) => a.type === 'confirm');
-  const openAct = res.actions.find((a) => a.type === 'open');
-  if (openAct) go(openAct.route);
+  runActions(res.actions);
 
+  const botBubble = bubble(res.reply, 'bot');
   if (confirm) {
     pendingConfirm = confirm;
-    setView({
-      state: 'confirm',
-      title: res.status === 'ok' ? 'Potvrďte prosím' : '',
-      heard: res.heard,
-      reply: res.reply,
-      extra: confirmExtra(confirm),
-      actions: [
-        button('Ne', () => answerConfirm(false), { icon: 'x', cls: 'wide' }),
-        button('Ano', () => answerConfirm(true), { cls: 'primary wide', icon: 'check' }),
-      ],
-    });
+    setChildren(extraEl, confirmExtra(confirm));
+    setActions(
+      button('Ano', () => answerConfirm(true), { cls: 'primary', icon: 'check' }),
+      button('Ne', () => answerConfirm(false), { icon: 'x' }),
+    );
   } else {
-    setView({ state: res.status === 'ok' ? 'answer' : 'error', title: '', heard: res.heard, reply: res.reply,
-      actions: [mode === 'query' ? retryBtn(mode, 'Zeptat se znovu') : null, stopBtn(), closeBtn()].filter(Boolean) });
+    setChildren(extraEl);
+    setActions();
   }
+  setState(res.status === 'ok' ? 'speaking' : 'error');
+  if (confirm) panel.dataset.state = 'confirm';
   busy = true; // během mluvení neposlouchat
   await speak(res.reply);
   busy = false;
-  if (panel.isConnected) avatarBus.set('idle');
+  if (!open || !botBubble.isConnected) return;
+
   if (pendingConfirm) {
-    // Ano/Ne jde říct i hlasem – rozpozná se lokálně, nikam se neposílá
-    engine?.setCommands(cookingCommands ? { ...COOKING, ...YES_NO } : YES_NO);
+    setState('confirm');
+    applyCommands();   // Ano/Ne jde říct i hlasem – rozpozná se lokálně
     engine?.resume();
-  } else {
-    engine?.resume();
-    scheduleClose();
+    return;
+  }
+  if (res.status === 'ok' && res.follow_up && mode === 'query' && followUps < MAX_FOLLOW_UPS) {
+    followUps++;
+    activate('follow');  // navazující poslech bez oslovení
+    return;
+  }
+  setState('idle');
+  engine?.resume();
+  scheduleClose();
+}
+
+/** Akce z odpovědi: otevřít obrazovku, pustit rádio/video, vypnout. */
+function runActions(actions) {
+  for (const a of actions) {
+    if (a.type === 'open') go(a.route);
+    else if (a.type === 'radio') player.playRadio(a.station || null);
+    else if (a.type === 'stop_media') player.stop();
+    else if (a.type === 'video') { player.requestVideo(a.video); go('videos'); }
   }
 }
 
 function confirmExtra(c) {
   if (c.preview) {
-    return h('div', { class: 'as-preview' },
-      h('div', { class: 'as-preview-title', text: c.preview.title }),
-      h('div', { class: 'as-preview-cols' },
+    return h('div', { class: 'ap-confirm' },
+      h('div', { text: c.preview.title }),
+      h('div', { class: 'ap-preview' },
         h('ul', {}, c.preview.ingredients.slice(0, 8).map((i) => h('li', { text: i }))),
         h('ol', {}, c.preview.steps.slice(0, 6).map((s) => h('li', { text: s })))));
   }
-  return h('div', { class: 'as-summary', text: c.summary });
+  return h('div', { class: 'ap-confirm' }, c.summary);
 }
 
 async function answerConfirm(yes) {
   const c = pendingConfirm;
   if (!c) return;
   pendingConfirm = null;
-  engine?.setCommands(cookingCommands ? COOKING : null);
+  applyCommands();
   engine?.pause();
   busy = true;
-  setView({ state: 'thinking', title: yes ? 'Ukládám…' : 'Ruším…', actions: [] });
+  setChildren(extraEl);
+  setActions();
+  bubble(yes ? 'Ano' : 'Ne', 'me');
+  setState('thinking');
   let reply;
   try {
     reply = (await api.post('assistant_confirm', { token: c.token, answer: yes ? 'yes' : 'no' })).reply;
   } catch (e) {
     reply = e.message;
   }
-  setView({ state: 'answer', title: '', reply, actions: [closeBtn()] });
+  bubble(reply, 'bot');
+  setState('speaking');
   await speak(reply);
-  avatarBus.set('idle');
   busy = false;
+  if (!open) return;
+  setState('idle');
   engine?.resume();
-  scheduleClose(6000);
+  scheduleClose(5000);
   window.dispatchEvent(new CustomEvent('chytrolin:data-changed'));
 }
 
 function cancelConfirm() {
   const c = pendingConfirm;
   pendingConfirm = null;
-  engine?.setCommands(cookingCommands ? COOKING : null);
+  applyCommands();
+  setChildren(extraEl);
   if (c) api.post('assistant_confirm', { token: c.token, answer: 'no' }).catch(() => {});
 }
 
-function setLevel(v) { avatarBus.setLevel(v); }
-const closeBtn = () => button('Hotovo', () => close(), { icon: 'check' });
-const retryBtn = (mode, label = 'Zkusit znovu') => button(label, () => { busy = false; activate('button', mode); }, { cls: 'primary', icon: 'mic' });
-const stopBtn = () => button('Ztišit', () => stopSpeaking(), { icon: 'square-stop' });
+function setLevel(v) {
+  avatarBus.setLevel(v);
+  levelBar.style.width = `${Math.round(Math.min(1, v * 1.4) * 100)}%`;
+}
+const retryBtn = (mode) => button('Zkusit znovu', () => { busy = false; activate('button', mode); }, { cls: 'primary', icon: 'mic' });
 
 export function startDictation() { activate('button', 'dictation'); }

@@ -48,7 +48,7 @@ export default {
       stepText.classList.toggle('long', text.length > 220);
       prevBtn.disabled = index === 0;
       const last = index === r.steps.length - 1;
-      setChildren(nextBtn, icon(last ? 'check' : 'chevron-right', { size: 30 }), h('span', { class: 'label', text: last ? 'Hotovo' : 'Další krok' }));
+      setChildren(nextBtn, icon(last ? 'check' : 'chevron-right', { size: 24 }), h('span', { class: 'label', text: last ? 'Hotovo' : 'Další krok' }));
       stopSpeaking();
     }
 

@@ -27,10 +27,10 @@ const SHELL_FILES = [
   '/assets/js/voice/recorder.js',
   '/assets/js/voice/distractors.js',
   '/assets/js/voice/mic-worklet.js',
-  '/assets/fonts/space-grotesk-latin.woff2',
-  '/assets/fonts/space-grotesk-latin-ext.woff2',
-  '/assets/fonts/atkinson-latin.woff2',
-  '/assets/fonts/atkinson-latin-ext.woff2',
+  '/assets/fonts/inter-latin.woff2',
+  '/assets/fonts/inter-latin-ext.woff2',
+  '/assets/js/player.js',
+  '/assets/js/sidebar.js',
   '/assets/js/avatar.js',
   '/assets/js/idle.js',
   '/assets/js/reminders.js',
@@ -45,6 +45,10 @@ const SHELL_FILES = [
   '/assets/js/modules/cooking.js',
   '/assets/js/modules/screensaver.js',
   '/assets/js/modules/news.js',
+  '/assets/js/modules/ideas.js',
+  '/assets/js/modules/radar.js',
+  '/assets/js/modules/radio.js',
+  '/assets/js/modules/videos.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -79,7 +83,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/api/')) {
     if (url.pathname === '/api/version.php') return; // vždy jen ze sítě
-    if (url.pathname === '/api/recipe_photo.php' || url.pathname === '/api/photo.php') return; // obrázky řeší HTTP cache
+    if (['/api/recipe_photo.php', '/api/photo.php', '/api/radar_img.php', '/api/background.php'].includes(url.pathname)) return; // obrázky řeší HTTP cache
     event.respondWith(apiNetworkFirst(req));
     return;
   }

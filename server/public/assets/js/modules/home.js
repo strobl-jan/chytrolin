@@ -1,65 +1,59 @@
-// Domovská obrazovka v2 – „přístrojová deska“:
-//   vlevo čas + svátek + počasí | uprostřed Chytrolín (Jiskra) + Mluvit | vpravo velké fotky + události
-//   dole navigační lišta. Pohybuje se jen avatar a fotky.
+// Domovská obrazovka v3 – skleněné karty na pozadí:
+//   nahoře čas + svátek | počasí | dnes a zítra v kalendáři
+//   dole nápad, co uvařit | velký rámeček s rodinnými fotkami
+// Chytrolín a navigace jsou v levém menu.
 
 import { api } from '../api.js';
-import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp } from '../ui.js';
-import { activate as askAssistant, onStatus as assistantStatus } from '../assistant.js';
-import { Avatar } from '../avatar.js';
+import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp, button } from '../ui.js';
 import * as saver from './screensaver.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const PHOTO_MS = 20000;
+const IDEA_CHIPS = [['kuřecí', 'Kuřecí'], ['bez masa', 'Bez masa'], ['rychlé', 'Rychlovka'], ['polévka', 'Polévka']];
 
 export default {
   async render(root, _params, { config }) {
-    // --- vlevo: čas
     const timeEl = h('div', { class: 'clock-time' });
     const dateEl = h('div', { class: 'clock-date' });
     const namesEl = h('div', { class: 'clock-names' });
     const holidayEl = h('div', { class: 'holiday-chip', hidden: true });
-    const clock = h('section', { class: 'clock' }, timeEl, dateEl, namesEl, holidayEl);
+    const clock = h('section', { class: 'card clock-card' }, timeEl, dateEl, holidayEl, namesEl);
 
     const weatherCard = h('section', { class: 'card home-weather', role: 'button', 'aria-label': 'Počasí na týden', onclick: () => go('weather') },
-      h('div', { class: 'eyebrow', text: 'Počasí' }), h('div', { class: 'empty', text: 'Načítám…' }));
+      h('div', { class: 'eyebrow', text: config.cityName || 'Počasí' }), h('div', { class: 'empty', text: 'Načítám…' }));
 
-    // --- střed: Chytrolín
-    const canvas = h('canvas', { class: 'avatar-canvas', 'aria-hidden': 'true', onclick: () => askAssistant('button') });
-    const statusEl = h('div', { class: 'avatar-status', role: 'status' });
-    const center = h('section', { class: 'home-center' },
-      h('div', { class: 'avatar-stage' },
-        canvas,
-        h('div', { class: 'avatar-name', text: config.assistantName }),
-        statusEl),
-      h('button', { type: 'button', class: 'btn primary talk-btn', onclick: () => askAssistant('button') },
-        icon('mic', { size: 38 }), h('span', { text: 'Mluvit' })),
-    );
-
-    // --- vpravo: fotky + události
-    const photoFrame = h('div', { class: 'photo-frame', role: 'button', 'aria-label': 'Rodinné fotky přes celou obrazovku', onclick: () => saver.show('day') });
     const eventsCard = h('section', { class: 'card home-events', role: 'button', 'aria-label': 'Kalendář', onclick: () => go('calendar') },
       h('div', { class: 'empty', text: 'Načítám kalendář…' }));
 
-    // --- lišta
-    const navItem = (label, iconName, route) => h('button', { type: 'button', class: 'nav-item', onclick: () => go(route) },
-      icon(iconName, { size: 38 }), h('span', { text: label }));
-    const nav = h('nav', { class: 'home-nav', 'aria-label': 'Hlavní nabídka' },
-      navItem('Kalendář', 'calendar', 'calendar'),
-      navItem('Recepty', 'recipes', 'recipes'),
-      navItem('Zprávy', 'news', 'news'),
-      navItem('Počasí', 'weather', 'weather'),
+    const ideaTitle = h('div', { class: 'idea-title', text: '…' });
+    const ideaNote = h('div', { class: 'idea-note' });
+    const ideaCard = h('section', { class: 'card home-idea' },
+      h('div', { class: 'card-head' },
+        h('div', { class: 'eyebrow', text: 'Co dnes uvařit?' }),
+        h('button', { type: 'button', class: 'card-link btn quiet', style: { minHeight: '36px', padding: '0 4px' }, onclick: () => nextIdea() },
+          icon('shuffle', { size: 18 }), 'Jiný')),
+      ideaTitle, ideaNote,
+      h('div', { class: 'idea-chips' },
+        IDEA_CHIPS.map(([tag, label]) => button(label, () => go(`ideas/${tag}`))),
+        button('Všechny nápady', () => go('ideas'), { cls: 'quiet' })),
     );
 
-    root.append(h('div', { class: 'home' },
-      h('div', { class: 'home-left' }, clock, weatherCard),
-      center,
-      h('div', { class: 'home-right' }, photoFrame, eventsCard),
-      nav,
-    ));
+    const photoFrame = h('div', { class: 'photo-frame', role: 'button', 'aria-label': 'Rodinné fotky přes celou obrazovku', onclick: () => saver.show('day') });
 
-    const avatar = new Avatar(canvas);
-    const unStatus = assistantStatus((text) => { statusEl.textContent = text; });
+    root.append(h('div', { class: 'home' }, clock, weatherCard, eventsCard, ideaCard, photoFrame));
+
     const slides = startPhotoFrame(photoFrame);
+
+    let ideas = [];
+    const nextIdea = async () => {
+      if (!ideas.length) {
+        try { ideas = (await api.get('ideas', { limit: 12 })).ideas || []; } catch (e) { ideas = []; }
+      }
+      const i = ideas.shift();
+      ideaTitle.textContent = i ? i.title : 'Nápady se teď nenačetly.';
+      ideaNote.textContent = i ? (i.note || '') : '';
+    };
+    nextIdea();
 
     let lastDate = null;
     let todayEvents = [];
@@ -96,9 +90,7 @@ export default {
       clearInterval(clockTimer);
       clearInterval(refreshTimer);
       window.removeEventListener('chytrolin:data-changed', load);
-      unStatus();
       slides.stop();
-      avatar.destroy();
     };
   },
 };
@@ -124,12 +116,12 @@ function renderWeather(w, card) {
   setChildren(card,
     h('div', { class: 'card-head' },
       h('div', { class: 'eyebrow', text: w.city }),
-      h('span', { class: 'card-link' }, 'Týden', icon('chevron-right', { size: 22 }))),
-    h('div', { class: 'wx-now' }, weatherIcon(c.icon, c.text, 76), h('div', { class: 'temp', text: temp(c.temp) })),
-    h('div', {}, h('div', { class: 'wx-cond', text: c.text }), h('div', { class: 'wx-feels', text: `Pocitově ${temp(c.feels)}` })),
+      h('span', { class: 'card-link' }, 'Týden', icon('chevron-right', { size: 18 }))),
+    h('div', { class: 'wx-now' }, weatherIcon(c.icon, c.text, 56), h('div', { class: 'temp', text: temp(c.temp) })),
+    h('div', { class: 'wx-cond' }, c.text, h('span', { class: 'wx-feels', text: ` · pocitově ${temp(c.feels)}` })),
     h('div', { class: 'wx-days' }, w.daily.map((d, i) => h('div', { class: 'wx-day' },
       h('span', { class: 'd', text: dayLabel(d, i) }),
-      weatherIcon(d.icon, d.text, 34),
+      weatherIcon(d.icon, d.text, 26),
       h('span', { class: 'mm' }, h('b', { text: temp(d.max) }), `  ${temp(d.min)}`),
     ))),
   );
@@ -154,14 +146,14 @@ function renderEvents(today, tomorrow, card) {
   };
   // Místo je na 4 řádky: dnešku dáme přednost, zítřek dostane zbytek (min. 1)
   const todayMax = Math.min(3, Math.max(1, today.length));
-  setChildren(card, block('Dnes', today, todayMax), block('Zítra', tomorrow, Math.max(1, 4 - todayMax)));
+  setChildren(card, block('Dnes', today, todayMax), block('Zítra', tomorrow, Math.max(1, 3 - todayMax)));
 }
 
 /** Velký rámeček s rodinnými fotkami (prolínání). Nové fotky (24 h) jdou první. */
 function startPhotoFrame(frame) {
   const layers = [h('div', { class: 'pf-layer' }), h('div', { class: 'pf-layer' })];
   const caption = h('div', { class: 'photo-caption', hidden: true });
-  const empty = h('div', { class: 'photo-empty' }, icon('photos', { size: 48 }),
+  const empty = h('div', { class: 'photo-empty' }, icon('photos', { size: 40 }),
     h('div', { text: 'Tady se objeví rodinné fotky ze sdílené složky.' }));
   frame.append(...layers, caption, empty);
   let photos = [];

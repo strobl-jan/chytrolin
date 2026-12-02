@@ -1,6 +1,6 @@
 // Jiskra – animovaný avatar Chytrolína (Canvas 2D, bez knihoven).
 //
-// Tvar: měkký oranžový „kámen“ z 12 bodů, jejichž poloměr jemně vlní součet dvou sinusů.
+// Tvar: měkký zelený „kámen“ z 12 bodů, jejichž poloměr jemně vlní součet dvou sinusů.
 // Body se spojují kvadratickými křivkami přes středy hran → hladký obrys bez hran.
 // Charakter dávají oči: dvě svislé štěrbiny, které mrkají, rozhlížejí se a otočí se za dotykem.
 //
@@ -197,12 +197,12 @@ export class Avatar {
       ctx.beginPath();
       ctx.arc(cx, cy, Math.min(maxR, R * (1.18 + this.level * 0.22)), 0, TAU);
       ctx.lineWidth = Math.max(2, S * 0.012);
-      ctx.strokeStyle = `rgba(255, 91, 31, ${0.22 + this.level * 0.5 * p.ring})`;
+      ctx.strokeStyle = `rgba(52, 160, 98, ${0.22 + this.level * 0.5 * p.ring})`;
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(cx, cy, Math.min(maxR, R * (1.34 + this.level * 0.3)), 0, TAU);
       ctx.lineWidth = Math.max(1.5, S * 0.006);
-      ctx.strokeStyle = `rgba(255, 91, 31, ${0.1 + this.level * 0.25 * p.ring})`;
+      ctx.strokeStyle = `rgba(52, 160, 98, ${0.1 + this.level * 0.25 * p.ring})`;
       ctx.stroke();
     }
 
@@ -229,8 +229,8 @@ export class Avatar {
     ctx.closePath();
     const g = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R * 1.15);
     const grey = state === 'error';
-    const c1 = grey ? [176, 182, 189] : mixRgb([255, 140, 87], [120, 62, 40], p.dim);
-    const c2 = grey ? [120, 128, 137] : mixRgb([242, 71, 15], [86, 40, 28], p.dim);
+    const c1 = grey ? [176, 182, 189] : mixRgb([178, 236, 198], [70, 104, 84], p.dim);
+    const c2 = grey ? [120, 128, 137] : mixRgb([62, 168, 108], [34, 66, 48], p.dim);
     g.addColorStop(0, rgb(c1));
     g.addColorStop(1, rgb(c2));
     ctx.fillStyle = g;
@@ -243,7 +243,7 @@ export class Avatar {
     ctx.fill();
 
     // Oči
-    const eyeColor = '#14171A';
+    const eyeColor = '#11251a';
     const gx = this.gaze.x * R * 0.22;
     const gy = this.gaze.y * R * 0.22;
     const ew = R * 0.13 * p.eyeW;
@@ -274,7 +274,7 @@ export class Avatar {
       for (let i = 0; i < 3; i++) {
         const a = now / 520 + i * (TAU / 3);
         const r = R * 1.32;
-        ctx.fillStyle = `rgba(255, 91, 31, ${0.85 - i * 0.2})`;
+        ctx.fillStyle = `rgba(52, 160, 98, ${0.85 - i * 0.2})`;
         ctx.beginPath();
         ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, Math.max(3, R * 0.07), 0, TAU);
         ctx.fill();

@@ -108,7 +108,7 @@ class MainActivity : Activity() {
             userAgentString = "$userAgentString ChytrolinApp/${BuildConfig.VERSION_NAME}"
         }
         CookieManager.getInstance().setAcceptCookie(true)
-        wv.setBackgroundColor(Color.parseColor("#F2F0EB"))
+        wv.setBackgroundColor(Color.parseColor("#CFE6D7"))
         wv.isHapticFeedbackEnabled = false
         wv.setOnLongClickListener { true } // žádné kontextové menu
         wv.isLongClickable = false
@@ -130,7 +130,9 @@ class MainActivity : Activity() {
 
     private inner class KioskWebClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            val allowed = isOwnUrl(request.url)
+            // Vlastní web; v iframe ještě přehrávač videí (youtube-nocookie.com)
+            val allowed = isOwnUrl(request.url) ||
+                (!request.isForMainFrame && request.url.host == "www.youtube-nocookie.com")
             if (!allowed) Log.w(TAG, "Blokována adresa: ${request.url}")
             return !allowed
         }

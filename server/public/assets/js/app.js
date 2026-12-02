@@ -16,9 +16,27 @@ import recipes from './modules/recipes.js';
 import recipe from './modules/recipe.js';
 import cooking from './modules/cooking.js';
 import news from './modules/news.js';
+import ideas from './modules/ideas.js';
+import radar from './modules/radar.js';
+import radio from './modules/radio.js';
+import videos from './modules/videos.js';
+import { initSidebar } from './sidebar.js';
 
 const config = JSON.parse(document.getElementById('app-config').textContent);
 const screen = document.getElementById('screen');
+const sidebar = initSidebar(document.getElementById('sidebar'), config);
+
+// Pozadí: vlastní fotka z adminu (když je), jinak výchozí zelená scéna z CSS
+(() => {
+  if (!config.background) return;
+  const img = new Image();
+  img.onload = () => {
+    const bg = document.getElementById('bg');
+    bg.style.setProperty('--bg-url', `url("${img.src}")`);
+    bg.classList.add('photo');
+  };
+  img.src = `/api/background.php?v=${encodeURIComponent(config.background)}`;
+})();
 
 const routes = {
   home,
@@ -29,6 +47,10 @@ const routes = {
   recipe,
   cook: cooking,
   news,
+  ideas,
+  radar,
+  radio,
+  videos,
 };
 
 let currentName = null;
@@ -49,6 +71,7 @@ async function render() {
   }
   cleanup = null;
   currentName = name;
+  sidebar.setActive(name);
   const mod = routes[name];
   setKeepAwake(Boolean(mod.keepAwake));
   screen.replaceChildren();

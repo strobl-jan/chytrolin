@@ -40,7 +40,7 @@ function appendChildren(el, children) {
 }
 
 /** Velké tlačítko. icon = název ikony z icons.js. Bez popisku → čtvercové tlačítko jen s ikonou. */
-export function button(label, onClick, { cls = '', icon = null, disabled = false, ariaLabel = null, iconSize = 30 } = {}) {
+export function button(label, onClick, { cls = '', icon = null, disabled = false, ariaLabel = null, iconSize = 22 } = {}) {
   const onlyIcon = !label && icon;
   return h('button', {
     type: 'button',
@@ -60,11 +60,10 @@ export function go(path) {
 
 export function goHome() { go('home'); }
 
-/** Horní lišta: vždy tlačítko Domů, volitelně Zpět a další tlačítka. */
+/** Horní lišta podstránky: volitelně Zpět, nadpis a další tlačítka (Domů je v levém menu). */
 export function topbar(title, { back = null, extra = [] } = {}) {
   return h('header', { class: 'topbar' },
-    button('Domů', goHome, { cls: 'btn-home', icon: 'home' }),
-    back ? button(back.label, () => go(back.to), { icon: 'arrow-left' }) : null,
+    back ? button(back.label, () => go(back.to), { icon: 'arrow-left', iconSize: 22 }) : null,
     h('h1', { text: title }),
     ...extra,
   );
