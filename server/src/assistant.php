@@ -10,8 +10,9 @@ declare(strict_types=1);
 const ASSISTANT_MAX_ROUNDS = 5;
 const ASSISTANT_PENDING_TTL = 300;           // s – na potvrzení je 5 minut
 const ASSISTANT_LOG_RETENTION_DAYS = 30;
-const ASSISTANT_HISTORY_SECONDS = 180;       // navázání na předchozí otázku (doptání)
-const ASSISTANT_MODULES = ['home', 'weather', 'calendar', 'recipes', 'news'];
+const ASSISTANT_HISTORY_SECONDS = 300;       // navázání na předchozí výměny (konverzace)
+const ASSISTANT_HISTORY_TURNS = 6;
+const ASSISTANT_MODULES = ['home', 'weather', 'radar', 'calendar', 'ideas', 'recipes', 'news', 'radio', 'videos'];
 const CONFIRM_TOOLS = ['add_event', 'delete_event', 'save_recipe_draft'];
 
 function assistant_system_prompt(): string
@@ -21,17 +22,24 @@ function assistant_system_prompt(): string
     $date = cz_weekday($now) . ' ' . cz_date($now) . ' ' . $now->format('Y') . ', ' . $now->format('G:i');
     $city = (string) setting('CITY_NAME');
     return <<<TXT
-Jsi {$name}, hlasový asistent na tabletu v kuchyni. Mluvíš s paní, které je 59 let. Teď je {$date}, místo: {$city}.
+Jsi {$name}, domácí asistent na tabletu v kuchyni. Mluvíš s paní domu (59 let) – tykáte si. Teď je {$date}, místo: {$city}.
+
+Povaha: jsi chytrý, pohotový a v klidu – trochu jako osobní asistent z filmu, ale lidský a vřelý, ne robotický.
+Mluvíš přirozenou hovorovou češtinou, občas s lehkým humorem, nikdy podlézavě ani úředně. Neopakuješ otázku,
+nezačínáš frázemi typu „Samozřejmě!“ nebo „Rád pomohu“, rovnou odpovídáš. Když se hodí, nabídneš krátký další krok.
 
 Pravidla:
-- Odpovídej česky, vykej, buď laskavý a věcný. Odpověď bude přečtena nahlas: krátce (nejvýš 3 věty), bez odrážek, nadpisů, emoji, markdownu a odkazů.
-- Čísla a časy piš tak, jak se vyslovují v běžné řeči (např. „v půl třetí“ nebo „ve 14:30“ je obojí v pořádku).
-- Když dotazu nerozumíš nebo je nejasný, zeptej se jednou krátkou otázkou.
-- Na počasí, kalendář, recepty, zprávy a hledání na internetu používej nástroje. Nic si nevymýšlej.
-- Přidání nebo smazání události a uložení receptu vždy jen přes nástroj. Nástroj akci připraví a uživatelka ji na displeji potvrdí – v odpovědi se proto zeptej, zda to tak má být (např. „Mám to zapsat?“).
-- Data pro nástroje: datum ve tvaru RRRR-MM-DD, čas HH:MM. „Zítra“, „v pondělí“ apod. přepočítej podle dnešního data.
-- Když chce otevřít nějakou část aplikace (počasí, kalendář, recepty, zprávy), použij open_module.
+- Tykej. Odpověď se čte nahlas: krátce (většinou 1–2 věty, nejvýš 4), bez odrážek, nadpisů, emoji, markdownu a odkazů.
+- Čísla a časy piš, jak se vyslovují v běžné řeči („v půl třetí“, „ve 14:30“, „mínus tři stupně“).
+- Když něčemu nerozumíš, zeptej se jednou krátkou otázkou. Odpověď uslyšíš hned – mikrofon po tvé otázce zůstane chvíli zapnutý.
+- Na počasí, kalendář, recepty, nápady na jídlo, zprávy a hledání na internetu používej nástroje. Nic si nevymýšlej.
+- Přidání nebo smazání události a uložení receptu jen přes nástroj. Nástroj akci připraví a na displeji se objeví Ano/Ne – zeptej se krátce („Mám to zapsat?“). Odpovědět jde i hlasem.
+- Data pro nástroje: datum RRRR-MM-DD, čas HH:MM. „Zítra“, „v pondělí“ apod. přepočítej podle dnešního data.
+- „Co mám uvařit?“ → suggest_meal_ideas (nápady z domácí databáze, ne recepty). Vyber z nich 2–3 a řekni je lidsky; seznam se ukáže na displeji.
+- Hudba a rádio → play_radio, ztišit / vypnout → stop_media. Video, pořad, písnička na YouTube → play_video.
+- Otevřít část aplikace (počasí, radar, kalendář, nápady, recepty, zprávy, rádio, videa) → open_module. Na „bude pršet?“ se hodí i radar.
 - Na zdraví, léky a peníze odpovídej opatrně a doporuč zeptat se lékaře nebo rodiny.
+- Pokud konverzace skončila (poděkování, „to je vše“), odpověz krátce a na konec řádku ODPOVĚĎ připiš značku [KONEC].
 
 Formát odpovědi – vždy přesně dva řádky:
 PŘEPIS: <doslovně, co uživatelka řekla>
@@ -81,6 +89,22 @@ function assistant_tools(): array
             'parameters' => ['type' => 'object', 'properties' => ['count' => ['type' => 'integer', 'description' => 'Kolik titulků (výchozí 5)']]]],
         ['type' => 'function', 'name' => 'web_search',
             'description' => 'Vyhledá na internetu a vrátí krátké výňatky (pro otázky, na které nemáš jistou odpověď).',
+            'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
+        ['type' => 'function', 'name' => 'suggest_meal_ideas',
+            'description' => 'Nápady, co uvařit, z domácí databáze (jen názvy a krátké poznámky, ne recepty). Ukážou se na displeji.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'tag' => ['type' => 'string', 'enum' => array_merge([''], array_keys(IDEA_FILTERS)), 'description' => 'Filtr; prázdný = cokoliv'],
+            ]]],
+        ['type' => 'function', 'name' => 'play_radio',
+            'description' => 'Pustí rádio. Bez názvu pustí naposledy hrané nebo první stanici.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'station' => ['type' => 'string', 'description' => 'Název stanice: ' . implode(', ', array_column(radio_stations(), 'name'))],
+            ]]],
+        ['type' => 'function', 'name' => 'stop_media',
+            'description' => 'Vypne hrající rádio nebo video.',
+            'parameters' => ['type' => 'object', 'properties' => new stdClass()]],
+        ['type' => 'function', 'name' => 'play_video',
+            'description' => 'Najde video na YouTube a pustí první výsledek (pořady, písničky, návody).',
             'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
         ['type' => 'function', 'name' => 'open_module',
             'description' => 'Otevře část aplikace na displeji.',
@@ -186,6 +210,34 @@ function assistant_run_tool(string $name, array $args, array $device): array
             }
             return [search_web((string) ($args['query'] ?? '')), null];
 
+        case 'suggest_meal_ideas':
+            $tag = (string) ($args['tag'] ?? '');
+            $tag = array_key_exists($tag, IDEA_FILTERS) ? $tag : '';
+            $ideas = ideas_pick($tag, 6);
+            return [['ideas' => array_map(static fn ($i) => ['title' => $i['title'], 'note' => $i['note']], $ideas)],
+                ['type' => 'open', 'route' => 'ideas' . ($tag !== '' ? '/' . $tag : '')]];
+
+        case 'play_radio':
+            $name = trim((string) ($args['station'] ?? ''));
+            $st = $name !== '' ? radio_find($name) : null;
+            if ($name !== '' && !$st) {
+                return [['error' => 'Stanici jsem nenašel', 'stations' => array_column(radio_stations(), 'name')], null];
+            }
+            return [['status' => 'hraje', 'station' => $st['name'] ?? 'poslední stanice'],
+                ['type' => 'radio', 'station' => $st]];
+
+        case 'stop_media':
+            return [['status' => 'vypnuto'], ['type' => 'stop_media']];
+
+        case 'play_video':
+            $res = youtube_search((string) ($args['query'] ?? ''), 5);
+            if (isset($res['error']) || !$res) {
+                return [['error' => $res['error'] ?? 'Nic jsem nenašel'], null];
+            }
+            $v = $res[0];
+            return [['status' => 'hraje', 'title' => $v['title'], 'channel' => $v['channel'] ?? ''],
+                ['type' => 'video', 'video' => $v]];
+
         case 'open_module':
             $module = (string) ($args['module'] ?? '');
             if (!in_array($module, ASSISTANT_MODULES, true)) {
@@ -215,11 +267,11 @@ function assistant_pending_resolve(array $device, string $token, bool $yes): str
 {
     $p = db_one('SELECT * FROM assistant_pending WHERE token = ? AND device_id = ?', [$token, $device['id']]);
     if (!$p) {
-        return 'Tahle akce už neplatí. Řekněte mi to prosím znovu.';
+        return 'Tahle akce už neplatí. Řekni mi to prosím znovu.';
     }
     db_query('DELETE FROM assistant_pending WHERE token = ?', [$token]);
     if (new DateTimeImmutable($p['expires_at']) < now()) {
-        return 'Potvrzení vypršelo. Řekněte mi to prosím znovu.';
+        return 'Potvrzení vypršelo. Řekni mi to prosím znovu.';
     }
     if (!$yes) {
         assistant_log($device, 'confirm', $p['summary'], 'Zrušeno.', $p['tool'], 'ok');
@@ -253,7 +305,7 @@ function assistant_error_text(GeminiException $e): string
 {
     return match ($e->kind) {
         'config' => 'Asistent zatím není nastavený. Ostatní funkce fungují normálně.',
-        default => 'Teď mi to nejde, zkuste to prosím za chvíli.',
+        default => 'Teď mi to nejde, zkus to prosím za chvíli.',
     };
 }
 
@@ -312,11 +364,15 @@ function assistant_handle_audio(array $device, string $audio, string $mime, stri
             }
         }
         [$heard, $reply] = assistant_split_output(gemini_output_text($resp ?? []));
+        $end = (bool) preg_match('/\[KONEC\]/u', $reply);
+        $reply = trim((string) preg_replace('/\s*\[KONEC\]\s*/u', ' ', $reply));
         if ($reply === '') {
-            $reply = 'Promiňte, nerozuměl jsem. Zkuste to prosím ještě jednou.';
+            $reply = 'Promiň, tohle jsem nezachytil. Zkus to prosím ještě jednou.';
         }
         assistant_log($device, 'query', $heard, $reply, implode(',', $usedTools), 'ok', null, $t0, $usage);
-        return ['heard' => $heard, 'reply' => $reply, 'actions' => $actions, 'status' => 'ok'];
+        // follow_up: tablet nechá mikrofon chvíli otevřený bez oslovení (jen když je co dořešit)
+        $followUp = !$end && !array_filter($actions, static fn ($a) => in_array($a['type'], ['radio', 'video'], true));
+        return ['heard' => $heard, 'reply' => $reply, 'actions' => $actions, 'status' => 'ok', 'follow_up' => $followUp];
     } catch (GeminiException $e) {
         app_log('warning', 'Asistent: ' . $e->getMessage());
         $status = $e->kind === 'limit' ? 'limit' : ($e->kind === 'config' ? 'off' : 'error');
@@ -348,7 +404,7 @@ function assistant_history(array $device): array
 {
     $rows = db_all(
         "SELECT transcript, reply FROM assistant_log WHERE device_id = ? AND mode = 'query' AND status = 'ok'
-           AND created_at >= ? AND transcript IS NOT NULL AND transcript <> '' ORDER BY id DESC LIMIT 2",
+           AND created_at >= ? AND transcript IS NOT NULL AND transcript <> '' ORDER BY id DESC LIMIT " . ASSISTANT_HISTORY_TURNS,
         [$device['id'], db_datetime(now()->modify('-' . ASSISTANT_HISTORY_SECONDS . ' seconds'))]
     );
     $steps = [];
@@ -390,7 +446,7 @@ TXT;
         ]);
         if (!$json || $errors) {
             assistant_log($device, 'dictation', $json['transcript'] ?? null, null, null, 'error', 'Nepodařilo se rozpoznat recept', $t0, gemini_usage($resp));
-            return ['heard' => (string) ($json['transcript'] ?? ''), 'reply' => 'Recept se mi nepodařilo zachytit celý. Zkuste ho prosím nadiktovat znovu, pomalu a s názvem na začátku.', 'actions' => [], 'status' => 'error'];
+            return ['heard' => (string) ($json['transcript'] ?? ''), 'reply' => 'Recept se mi nepodařilo zachytit celý. Zkus ho prosím nadiktovat znovu, pomalu a s názvem na začátku.', 'actions' => [], 'status' => 'error'];
         }
         $steps = json_decode($data['steps'], true);
         $summary = 'Uložit recept „' . $data['title'] . '“: ' . count(recipe_lines($data['ingredients'])) . ' surovin, ' . count($steps) . ' kroků';
