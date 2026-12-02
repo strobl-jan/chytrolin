@@ -77,7 +77,7 @@ function drive_access_token(): string
 }
 
 /** HTTP požadavek; vrací tělo, při chybě výjimka. $sink = cesta pro uložení binárních dat. */
-function drive_http(string $method, string $url, ?string $token, ?string $body = null, ?string $sink = null): string
+function drive_http(string $method, string $url, ?string $token, ?string $body = null, ?string $sink = null, int $timeout = 180): string
 {
     $ch = curl_init($url);
     $headers = [];
@@ -92,9 +92,14 @@ function drive_http(string $method, string $url, ?string $token, ?string $body =
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_HTTPHEADER     => $headers,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT        => $sink ? 180 : 30,
+        CURLOPT_TIMEOUT        => $sink ? $timeout : 30,   // 0 = bez limitu (velká videa)
         CURLOPT_FOLLOWLOCATION => true,
     ];
+    if ($sink) {
+        // Spadlé spojení poznat podle rychlosti, ne podle celkového času
+        $opts[CURLOPT_LOW_SPEED_LIMIT] = 1024;
+        $opts[CURLOPT_LOW_SPEED_TIME] = 120;
+    }
     if ($body !== null) {
         $opts[CURLOPT_POSTFIELDS] = $body;
     }
@@ -124,16 +129,23 @@ function drive_http(string $method, string $url, ?string $token, ?string $body =
 /** Všechny obrázky ve složce (bez koše). */
 function drive_list_images(string $folderId): array
 {
+    return drive_list($folderId, "mimeType contains 'image/'",
+        'id,name,mimeType,createdTime,modifiedTime,md5Checksum,size,lastModifyingUser(displayName),imageMediaMetadata(time)');
+}
+
+/** Soubory ve složce podle filtru typu (bez koše). */
+function drive_list(string $folderId, string $mimeClause, string $fields): array
+{
     if (!preg_match('/^[A-Za-z0-9_\-]{10,}$/', $folderId)) {
-        throw new RuntimeException('Neplatné DRIVE_FOLDER_ID.');
+        throw new RuntimeException('Neplatné ID složky na Disku.');
     }
     $token = drive_access_token();
     $files = [];
     $pageToken = null;
     do {
         $params = [
-            'q' => "'$folderId' in parents and mimeType contains 'image/' and trashed = false",
-            'fields' => 'nextPageToken,files(id,name,mimeType,createdTime,modifiedTime,md5Checksum,size,lastModifyingUser(displayName),imageMediaMetadata(time))',
+            'q' => "'$folderId' in parents and $mimeClause and trashed = false",
+            'fields' => "nextPageToken,files($fields)",
             'pageSize' => 500,
             'supportsAllDrives' => 'true',
             'includeItemsFromAllDrives' => 'true',
@@ -149,7 +161,7 @@ function drive_list_images(string $folderId): array
     return $files;
 }
 
-function drive_download(string $fileId, string $dest): void
+function drive_download(string $fileId, string $dest, int $timeout = 180): void
 {
-    drive_http('GET', drive_files_url() . '/' . rawurlencode($fileId) . '?alt=media&supportsAllDrives=true', drive_access_token(), null, $dest);
+    drive_http('GET', drive_files_url() . '/' . rawurlencode($fileId) . '?alt=media&supportsAllDrives=true', drive_access_token(), null, $dest, $timeout);
 }

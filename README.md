@@ -54,12 +54,17 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - **Domovská obrazovka**: místo dlaždice „Přidat“ jsou Zprávy; přidání události je v Kalendáři (tlačítko nahoře).
 - **Fotky** na domovské obrazovce jsou v kartě s hodinami (bez textu přes fotku); ťuknutím se spustí prezentace.
 - Připomínky běží bez cronu (tablet se ptá serveru každých 30 s).
+- **Naše videa** (Videa → nahoře): vlastní videa ze složky na Disku. Server je stáhne přes service account a ffmpegem převede
+  na MP4 H.264 720p + AAC stereo (MKV, AC3/DTS dabing ani HEVC WebView spolehlivě neumí; česká zvuková stopa má přednost).
+  Tablet je dostává jen z našeho serveru po 8MB kusech (HTTP Range), pamatuje si, kde máma skončila, „Velký obraz“ přes celý displej.
+  Chytrolín na „pusť To je vražda“ pustí rozkoukaný nebo první neviděný díl. Alternativa bez Disku: soubor do `storage/video-inbox/`.
 
 ## Co musí dodat / udělat Jan
 - [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.
 - [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `DRIVE_*`, `SEARXNG_URL`.
 - [ ] Google Cloud projekt + service account + nasdílená složka (DEPLOY krok 7).
 - [ ] Docker + SearXNG (DEPLOY krok 8), cron (krok 9).
+- [ ] Naše videa: `sudo apt install ffmpeg`, složku s videi nasdílet service accountu, `DRIVE_VIDEO_FOLDER_ID`, cron `video_sync.php` (DEPLOY krok 7b).
 - [ ] Podpisový keystore pro APK (TABLET_SETUP krok 1) – uschovat, nikdy necommitovat.
 - [ ] Android SDK na dev serveru, `android/chytrolin.properties`, `android/build-release.sh`.
 - [ ] Tablet: tovární reset, **bez Google účtu**, device owner, spárování, český hlas (TABLET_SETUP).

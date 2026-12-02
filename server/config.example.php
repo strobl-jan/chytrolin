@@ -61,6 +61,12 @@ return [
     'DRIVE_KEY_FILE'  => '/etc/chytrolin/drive-service-account.json',
     'DRIVE_FOLDER_ID' => '',
 
+    // Naše videa: složka s videi na Disku (stejný service account, složku mu nasdílejte jako Čtenář).
+    // Prázdné = jen videa nahraná přímo na server do server/storage/video-inbox. Převádí je ffmpeg (apt install ffmpeg).
+    'DRIVE_VIDEO_FOLDER_ID' => '',
+    // 'FFMPEG_BIN'  => 'ffmpeg',
+    // 'FFPROBE_BIN' => 'ffprobe',
+
     // SearXNG (Docker, jen na localhostu – viz docs/searxng/)
     'SEARXNG_URL' => 'http://127.0.0.1:8888',
 

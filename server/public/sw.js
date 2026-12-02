@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.pathname.startsWith('/api/')) {
     if (url.pathname === '/api/version.php') return; // vždy jen ze sítě
-    if (['/api/recipe_photo.php', '/api/photo.php', '/api/radar_img.php', '/api/background.php'].includes(url.pathname)) return; // obrázky řeší HTTP cache
+    if (['/api/recipe_photo.php', '/api/photo.php', '/api/radar_img.php', '/api/background.php', '/api/library_file.php'].includes(url.pathname)) return; // obrázky řeší HTTP cache
     event.respondWith(apiNetworkFirst(req));
     return;
   }

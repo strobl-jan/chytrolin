@@ -63,6 +63,19 @@ Bez klíče aplikace normálně běží, asistent jen řekne „Asistent zatím 
 5. ID složky z adresy `https://drive.google.com/drive/folders/<ID>` → `DRIVE_FOLDER_ID`.
 6. Test: `php server/cron/drive_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
 
+## 7b. Naše videa (vlastní videa z Disku)
+Tablet přehrává jen videa z našeho serveru. Cron je stáhne z Disku a převede na MP4 (H.264 + AAC stereo),
+protože MKV, dabing v AC3/DTS ani HEVC Android WebView spolehlivě nepřehraje. Převod jednoho 45min dílu trvá podle
+CPU zhruba 10–45 minut (běží s nízkou prioritou), převedený díl má typicky 0,4–1 GB.
+1. `sudo apt install ffmpeg`
+2. Stejný service account jako u fotek (krok 7): složku s videi mu nasdílejte jako *Čtenář*.
+3. ID složky (`https://drive.google.com/drive/folders/<ID>`) → `DRIVE_VIDEO_FOLDER_ID` v `config.php`.
+4. Cron `video_sync.php` (níže). Ručně s výpisem: `sudo -u www-data php server/cron/video_sync.php -v`
+5. Stav, přejmenování dílů a smazání: admin → **Naše videa**.
+
+Bez Google Disku jde video nahrát rovnou na server do `server/storage/video-inbox/` (scp/SFTP, vlastník www-data);
+cron ho převede a originál ze schránky smaže. Smazání videa na Disku ho smaže i z tabletu.
+
 ## 8. SearXNG (hledání pro asistenta)
 ```bash
 sudo mkdir -p /opt/searxng && sudo cp -r docs/searxng/* /opt/searxng/ && cd /opt/searxng
@@ -78,6 +91,7 @@ Port je vázaný jen na `127.0.0.1` – zvenku není dostupný. `SEARXNG_URL` = 
 0,15,30,45 * * * * php /var/www/chytrolin/server/cron/weather.php    >/dev/null 2>&1
 5,20,35,50 * * * * php /var/www/chytrolin/server/cron/news.php       >/dev/null 2>&1
 2,17,32,47 * * * * php /var/www/chytrolin/server/cron/drive_sync.php >/dev/null 2>&1
+8,23,38,53 * * * * php /var/www/chytrolin/server/cron/video_sync.php >/dev/null 2>&1
 ```
 Připomínky cron nepotřebují – tablet se serveru ptá každých 30 s.
 

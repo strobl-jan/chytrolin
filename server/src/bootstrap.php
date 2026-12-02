@@ -45,4 +45,5 @@ require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/radar.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/tts.php';
+require_once __DIR__ . '/library.php';
 require_once __DIR__ . '/admin_ui.php';

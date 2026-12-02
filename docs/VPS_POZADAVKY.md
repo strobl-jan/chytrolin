@@ -38,15 +38,16 @@ Má i hlasového asistenta: na tabletu se rozpozná oslovení, dotaz se pošle n
 | Databáze | MariaDB 10.5+ (nebo MySQL 8), 1 databáze + 1 uživatel |
 | Docker | Volitelně, jen pro SearXNG. Bez něj asistent funguje, jen neumí hledat na internetu. |
 | Nástroje | `git`, `curl`, `unzip`, `tar`, `sha256sum`, `cron` |
+| Videa | `ffmpeg` (převod vlastních videí pro tablet; bez něj se sekce Naše videa nenaplní) |
 
 ### Výkon a místo
 Zátěž je velmi malá (jedno zařízení).
 
 | Prostředek | Odhad |
 |---|---|
-| CPU | zanedbatelné, krátké špičky při zmenšování fotek |
+| CPU | zanedbatelné, krátké špičky při zmenšování fotek; při převodu nového videa desítky minut plné vytížení 1–2 jader (s nízkou prioritou `nice`) |
 | RAM | PHP + MariaDB ~200 MB; SearXNG ~300–500 MB navíc |
-| Disk | aplikace ~70 MB (z toho model rozpoznávání řeči ~46 MB) + fotky ~0,4 MB/kus (1 000 fotek ≈ 400 MB). **Doporučeno 5 GB volných.** |
+| Disk | aplikace ~70 MB (z toho model rozpoznávání řeči ~46 MB) + fotky ~0,4 MB/kus (1 000 fotek ≈ 400 MB). **Doporučeno 5 GB volných.** Naše videa navíc ~0,4–1 GB na 45min díl (při převodu dočasně i velikost originálu). |
 | Provoz | jednotky MB denně. Tablet se ptá serveru každých 30 s (malé JSON), zbytek po 5 minutách. |
 
 Aplikaci jde klidně dát na existující VPS vedle jiných webů.

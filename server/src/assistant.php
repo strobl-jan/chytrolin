@@ -36,7 +36,7 @@ Pravidla:
 - Přidání nebo smazání události a uložení receptu jen přes nástroj. Nástroj akci připraví a na displeji se objeví Ano/Ne – zeptej se krátce („Mám to zapsat?“). Odpovědět jde i hlasem.
 - Data pro nástroje: datum RRRR-MM-DD, čas HH:MM. „Zítra“, „v pondělí“ apod. přepočítej podle dnešního data.
 - „Co mám uvařit?“ → suggest_meal_ideas (nápady z domácí databáze, ne recepty). Vyber z nich 2–3 a řekni je lidsky; seznam se ukáže na displeji.
-- Hudba a rádio → play_radio, ztišit / vypnout → stop_media. Video, pořad, písnička na YouTube → play_video.
+- Hudba a rádio → play_radio, ztišit / vypnout → stop_media. Video, seriál, pořad, písnička → play_video (nejdřív naše videa, pak YouTube); do query dej název co nejpřesněji.
 - Otevřít část aplikace (počasí, radar, kalendář, nápady, recepty, zprávy, rádio, videa) → open_module. Na „bude pršet?“ se hodí i radar.
 - Na zdraví, léky a peníze odpovídej opatrně a doporuč zeptat se lékaře nebo rodiny.
 - Pokud konverzace skončila (poděkování, „to je vše“), odpověz krátce a na konec řádku ODPOVĚĎ připiš značku [KONEC].
@@ -104,7 +104,8 @@ function assistant_tools(): array
             'description' => 'Vypne hrající rádio nebo video.',
             'parameters' => ['type' => 'object', 'properties' => new stdClass()]],
         ['type' => 'function', 'name' => 'play_video',
-            'description' => 'Najde video na YouTube a pustí první výsledek (pořady, písničky, návody).',
+            'description' => 'Pustí video: nejdřív hledá v našich videích (vlastní seriály a filmy od Jana), jinak na YouTube a pustí první výsledek.'
+                . (($own = array_slice(array_column(library_list(), 'title'), 0, 40)) ? ' Naše videa: ' . implode('; ', $own) . '.' : ''),
             'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
         ['type' => 'function', 'name' => 'open_module',
             'description' => 'Otevře část aplikace na displeji.',
@@ -230,6 +231,12 @@ function assistant_run_tool(string $name, array $args, array $device): array
             return [['status' => 'vypnuto'], ['type' => 'stop_media']];
 
         case 'play_video':
+            $own = library_find((string) ($args['query'] ?? ''));
+            if ($own) {
+                return [['status' => 'hraje', 'title' => $own['title'], 'source' => 'naše videa',
+                    'continue_from_min' => intdiv($own['position'], 60) ?: null],
+                    ['type' => 'video', 'video' => ['local' => $own['id'], 'title' => $own['title']]]];
+            }
             $res = youtube_search((string) ($args['query'] ?? ''), 5);
             if (isset($res['error']) || !$res) {
                 return [['error' => $res['error'] ?? 'Nic jsem nenašel'], null];

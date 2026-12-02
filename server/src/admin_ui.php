@@ -23,6 +23,7 @@ function admin_header(string $title, ?array $admin = null): void
         'categories.php' => 'Kategorie',
         'media.php'      => 'Nápady a média',
         'photos.php'     => 'Fotky',
+        'library.php'    => 'Naše videa',
         'devices.php'    => 'Zařízení',
         'apk.php'        => 'Aplikace',
         'assistant.php'  => 'Asistent',
