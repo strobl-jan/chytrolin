@@ -504,10 +504,53 @@ function assistant_log(?array $device, string $mode, ?string $transcript, ?strin
              $error ? mb_substr($error, 0, 500) : null, $t0 ? (int) ((microtime(true) - $t0) * 1000) : null,
              $usage['in'] ?? null, $usage['out'] ?? null]
         );
+        $GLOBALS['ASSISTANT_LAST_LOG_ID'] = (int) db()->lastInsertId();
         if (random_int(1, 50) === 1) {
             db_query('DELETE FROM assistant_log WHERE created_at < ?', [db_datetime(now()->modify('-' . ASSISTANT_LOG_RETENTION_DAYS . ' days'))]);
         }
     } catch (Throwable $e) {
         app_log('error', 'assistant_log: ' . $e->getMessage());
     }
+}
+
+// ---------------------------------------------------------------- ladění poslechu
+
+const VOICE_DEBUG_DAYS = 3;
+
+function voice_debug_dir(): string
+{
+    return storage_path('voice-debug');
+}
+
+/**
+ * Doplní k záznamu v logu údaje o nahrávce z tabletu a při zapnutém ladění uloží i zvuk (max. 3 dny).
+ * $meta: source, wake_text, end_reason, rec_ms, speech_ms, levels – vše od tabletu, proto ořezané.
+ */
+function voice_debug_attach(int $logId, array $meta, string $audio, string $mime): void
+{
+    if ($logId <= 0) {
+        return;
+    }
+    $clip = static fn ($v, int $n) => ($v === null || $v === '') ? null : mb_substr((string) $v, 0, $n);
+    $int = static fn ($v) => is_numeric($v) ? max(0, min(600000, (int) $v)) : null;
+    $file = null;
+    if ($audio !== '' && setting('VOICE_DEBUG')) {
+        $dir = voice_debug_dir();
+        @mkdir($dir, 0775, true);
+        $file = $logId . '-' . bin2hex(random_bytes(6)) . ($mime === 'audio/ogg' ? '.ogg' : ($mime === 'audio/mp4' ? '.m4a' : '.webm'));
+        file_put_contents("$dir/$file", $audio);
+        foreach (glob("$dir/*") ?: [] as $old) {
+            if (filemtime($old) < time() - VOICE_DEBUG_DAYS * 86400) {
+                @unlink($old);
+            }
+        }
+    }
+    db_query('UPDATE assistant_log SET source = ?, wake_text = ?, end_reason = ?, rec_ms = ?, speech_ms = ?, levels = ?, audio_file = ? WHERE id = ?', [
+        in_array($meta['source'] ?? '', ['wake', 'button', 'follow'], true) ? $meta['source'] : null,
+        $clip($meta['wake_text'] ?? null, 120),
+        in_array($meta['end_reason'] ?? '', ['silence', 'max', 'manual', 'nospeech'], true) ? $meta['end_reason'] : null,
+        $int($meta['rec_ms'] ?? null), $int($meta['speech_ms'] ?? null),
+        $clip(preg_replace('/[^0-9.\/ ]/', '', (string) ($meta['levels'] ?? '')), 40),
+        $file, $logId,
+    ]);
 }

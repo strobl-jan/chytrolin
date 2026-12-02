@@ -8,7 +8,12 @@ $errors = [];
 $values = [];
 foreach (EDITABLE_SETTINGS as $key => [$label, $type]) {
     $v = setting($key);
-    $values[$key] = $type === 'phrases' ? implode("\n", (array) $v) : (string) $v;
+    $values[$key] = match ($type) {
+        'phrases' => implode("\n", (array) $v),
+        'bool' => $v ? '1' : '',
+        'ms' => (string) ($v ?: 1500),
+        default => (string) $v,
+    };
 }
 
 if (request_method() === 'POST') {
@@ -36,14 +41,18 @@ admin_header('Nastavení', $admin);
   <?= csrf_field() ?>
   <?php foreach (EDITABLE_SETTINGS as $key => [$label, $type]): ?>
     <label for="<?= e($key) ?>"><?= e($label) ?></label>
-    <?php if ($type === 'phrases'): ?>
+    <?php if ($type === 'bool'): ?>
+      <input type="hidden" name="<?= e($key) ?>" value="">
+      <label class="check"><input type="checkbox" name="<?= e($key) ?>" value="1"<?= $values[$key] ? ' checked' : '' ?>> zapnuto</label>
+    <?php elseif ($type === 'phrases'): ?>
       <textarea id="<?= e($key) ?>" name="<?= e($key) ?>" rows="3"><?= e($values[$key]) ?></textarea>
     <?php else: ?>
       <input type="text" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($values[$key]) ?>">
     <?php endif; ?>
     <?= field_error($errors, $key) ?>
   <?php endforeach; ?>
-  <p class="hint">Oslovení a práh se použijí ve fázi 3 (detekce „Hej Chytrolíne“). Souřadnice určují předpověď počasí.</p>
+  <p class="hint">Oslovení ladíte na tabletu na <a href="/wake-test.html">/wake-test.html</a>. Když Chytrolín skáče do řeči, prodlužte pauzu (např. 2000);
+    když po dotazu zbytečně dlouho čeká, zkraťte ji. Souřadnice určují předpověď počasí a domov na radaru.</p>
   <div class="form-actions"><button class="btn" type="submit">Uložit</button></div>
 </form>
 <?php admin_footer();

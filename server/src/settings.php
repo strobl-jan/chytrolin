@@ -6,13 +6,15 @@ declare(strict_types=1);
 
 /**
  * Nastavení editovatelná v adminu: klíč => [popisek, typ].
- * Typy: text, phrases (seznam po řádcích), float, time, coord.
+ * Typy: text, phrases (seznam po řádcích), float, time, coord, bool (zaškrtávátko), ms (milisekundy 500–5000).
  */
 const EDITABLE_SETTINGS = [
     'ASSISTANT_NAME' => ['Jméno asistenta', 'text'],
     'WAKE_PHRASES'   => ['Oslovení (každé na nový řádek)', 'phrases'],
     'WAKE_GRAMMAR'   => ['Oslovení pro rozpoznávač – slovy, která model zná (každé na nový řádek)', 'phrases'],
     'WAKE_THRESHOLD' => ['Práh záložní fuzzy shody (0–1)', 'float'],
+    'VOICE_SILENCE_MS' => ['Pauza v řeči, po které Chytrolín přestane poslouchat (ms, výchozí 1500)', 'ms'],
+    'VOICE_DEBUG'    => ['Ladění poslechu: ukládat nahrávky dotazů na 3 dny a ukázat je v Asistentovi', 'bool'],
     'NIGHT_START'    => ['Noční režim od (HH:MM)', 'time'],
     'NIGHT_END'      => ['Noční režim do (HH:MM)', 'time'],
     'CITY_NAME'      => ['Město (název pro zobrazení)', 'text'],
@@ -63,6 +65,11 @@ function setting_parse(string $key, string $raw): array
         case 'coord':
             $v = filter_var(str_replace(',', '.', $raw), FILTER_VALIDATE_FLOAT);
             return ($v !== false && abs($v) <= 180) ? [$v, null] : [null, 'Neplatná souřadnice.'];
+        case 'bool':
+            return [in_array($raw, ['1', 'on', 'true'], true), null];
+        case 'ms':
+            $v = filter_var($raw, FILTER_VALIDATE_INT);
+            return ($v !== false && $v >= 500 && $v <= 5000) ? [$v, null] : [null, 'Zadejte číslo 500–5000.'];
         case 'time':
             return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $raw) ? [$raw, null] : [null, 'Čas zadejte jako HH:MM.'];
         default:
@@ -84,6 +91,8 @@ function client_config(): array
         'nightEnd'           => (string) setting('NIGHT_END'),
         'idleHomeSeconds'    => (int) config('IDLE_HOME_SECONDS', 120),
         'screensaverSeconds' => (int) config('SCREENSAVER_SECONDS', 300),
+        'voiceSilenceMs'     => (int) (setting('VOICE_SILENCE_MS') ?: 1500),
+        'voiceDebug'         => (bool) setting('VOICE_DEBUG'),
         'naturalVoice'       => function_exists('tts_enabled') && tts_enabled(),
         'background'         => is_file(storage_path('backgrounds/background.jpg')) ? (string) filemtime(storage_path('backgrounds/background.jpg')) : null,
         'cityLat'            => (float) setting('LATITUDE'),

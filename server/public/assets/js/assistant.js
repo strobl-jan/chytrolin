@@ -9,7 +9,7 @@ import { h, button, go, setChildren } from './ui.js';
 import { speak, stopSpeaking, setNaturalVoice } from './speech.js';
 import { beep } from './sound.js';
 import { WakeEngine } from './voice/wake.js';
-import { recordUtterance } from './voice/recorder.js';
+import { recordUtterance, levelsText } from './voice/recorder.js';
 import { avatarBus } from './avatar.js';
 import * as player from './player.js';
 
@@ -28,6 +28,7 @@ let pendingConfirm = null;
 let closeTimer = null;
 let currentRecording = null;
 let followUps = 0;
+let lastWakeText = '';
 let getScreen = () => 'home';
 const statusListeners = new Set();
 
@@ -53,7 +54,7 @@ export async function initAssistant(config, { screen }) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
   engine = new WakeEngine({ phrases: config.wakePhrases, threshold: config.wakeThreshold, grammar: config.wakeGrammar || [] });
   engine.addEventListener('state', notifyStatus);
-  engine.addEventListener('wake', () => activate('wake'));
+  engine.addEventListener('wake', (e) => { lastWakeText = e.detail?.text || ''; activate('wake'); });
   engine.addEventListener('command', (e) => onCommand(e.detail.command));
   setTimeout(() => engine.start(), 1500);
 }
@@ -170,13 +171,15 @@ export async function activate(source = 'button', mode = 'query') {
   if (source !== 'follow') beep();
 
   let blob = null;
+  let rec = null;
+  const wakeText = source === 'wake' ? lastWakeText : '';
   try {
     const stream = await micStream();
-    await new Promise((r) => setTimeout(r, source === 'follow' ? 120 : 250));
-    currentRecording = recordUtterance(stream, dictation
+    // Nahrává se hned – kdo mluví rovnou po oslovení, nepřijde o začátek věty
+    rec = currentRecording = recordUtterance(stream, dictation
       ? { maxMs: 180000, silenceMs: 4500, noSpeechMs: 10000, onLevel: setLevel }
-      : { maxMs: 20000, silenceMs: 1300, noSpeechMs: source === 'follow' ? 5000 : 6000, onLevel: setLevel });
-    blob = await currentRecording.promise;
+      : { maxMs: 20000, silenceMs: cfg.voiceSilenceMs || 1500, noSpeechMs: source === 'follow' ? 5000 : 7000, onLevel: setLevel });
+    blob = await rec.promise;
   } catch (e) {
     busy = false;
     setState('error');
@@ -188,8 +191,14 @@ export async function activate(source = 'button', mode = 'query') {
     setLevel(0);
   }
   if (!open) { busy = false; return; }
+  const meta = {
+    source, wake_text: wakeText, end_reason: rec?.info.endReason || '', rec_ms: rec?.info.recMs ?? '',
+    speech_ms: rec?.info.speechMs ?? '', levels: rec ? levelsText(rec.info) : '',
+  };
   if (!blob) {
     busy = false;
+    // Do logu (bez zvuku), ať je v adminu vidět i „nic neslyšel“ – hlavně po oslovení
+    if (rec?.info.endReason === 'nospeech' && source !== 'follow') api.post('voice_event', meta).catch(() => {});
     if (source === 'follow') { close(); return; } // na navazující otázku už nikdo nereagoval
     setState('idle');
     bubble('Nic jsem neslyšel.', 'bot');
@@ -204,7 +213,7 @@ export async function activate(source = 'button', mode = 'query') {
   const dots = typing();
   let res;
   try {
-    res = await api.upload('assistant', { audio: blob, mime: blob.type || 'audio/webm', mode, screen: getScreen() });
+    res = await api.upload('assistant', { audio: blob, mime: blob.type || 'audio/webm', mode, screen: getScreen(), ...meta });
   } catch (e) {
     dots.remove();
     meBubble.remove();

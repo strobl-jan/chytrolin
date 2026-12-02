@@ -46,6 +46,9 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
   Od v3 navíc `media-src https:` (streamy rádií), `frame-src https://www.youtube-nocookie.com` a `img-src https://i.ytimg.com` (náhledy videí).
 - **Radar bez předpovědi**: předpovědní snímky ČHMÚ (`fct_maxz`) mají hlavičku a legendu a nesedí na mapu, proto ukazujeme jen poslední hodinu měření.
   Podkladová mapa je z OpenStreetMap (CARTO od 12/2026 chce API klíč); složí se jednou a uloží.
+- **Ladění poslechu** (admin → Nastavení): pauza v řeči, po které se přestane poslouchat (`VOICE_SILENCE_MS`, výchozí 1,5 s),
+  a přepínač, který na 3 dny ukládá nahrávky dotazů na náš server, aby šly v adminu → Asistent přehrát. Ve výchozím stavu je vypnutý;
+  máma by měla vědět, když je zapnutý. Údaje o poslechu (spuštění, kdy začala řeč, proč nahrávka skončila, úrovně) se logují vždy, bez zvuku.
 - **Navazující poslech**: po odpovědi, která čeká na reakci, mikrofon ~5 s poslouchá bez oslovení (nahrávka jde ven jen když někdo mluví).
   Je to přímé pokračování rozhovoru, který začal oslovením nebo tlačítkem – v duchu pravidla „zvuk ven až po oslovení“. Kdyby to Jan nechtěl, stačí v `assistant.js` nastavit `MAX_FOLLOW_UPS = 0`.
 - **Domovská obrazovka**: místo dlaždice „Přidat“ jsou Zprávy; přidání události je v Kalendáři (tlačítko nahoře).

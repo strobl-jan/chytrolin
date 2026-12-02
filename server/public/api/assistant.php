@@ -30,7 +30,17 @@ $mode = ($_POST['mode'] ?? 'query') === 'dictation' ? 'dictation' : 'query';
 $screen = preg_replace('/[^a-z\-\/0-9]/', '', (string) ($_POST['screen'] ?? 'home'));
 
 set_time_limit(120);
+$GLOBALS['ASSISTANT_LAST_LOG_ID'] = 0;
 $result = $mode === 'dictation'
     ? assistant_handle_dictation($device, $audio, $mime)
     : assistant_handle_audio($device, $audio, $mime, $screen);
+try {
+    voice_debug_attach((int) $GLOBALS['ASSISTANT_LAST_LOG_ID'], [
+        'source' => $_POST['source'] ?? null, 'wake_text' => $_POST['wake_text'] ?? null,
+        'end_reason' => $_POST['end_reason'] ?? null, 'rec_ms' => $_POST['rec_ms'] ?? null,
+        'speech_ms' => $_POST['speech_ms'] ?? null, 'levels' => $_POST['levels'] ?? null,
+    ], $audio, $mime);
+} catch (Throwable $e) {
+    app_log('warning', 'Ladění poslechu: ' . $e->getMessage());
+}
 json_out($result);
