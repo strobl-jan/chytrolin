@@ -76,10 +76,10 @@ function gemini_interact(array $body, int $timeout = 40): array
 }
 
 /** Jeden HTTP požadavek na Interactions API. */
-function gemini_request(array $body, int $timeout): array
+function gemini_request(array $body, int $timeout, ?string $url = null): array
 {
     $json = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $ch = curl_init((string) config('GEMINI_API_URL', 'https://generativelanguage.googleapis.com/v1/interactions'));
+    $ch = curl_init($url ?? (string) config('GEMINI_API_URL', 'https://generativelanguage.googleapis.com/v1/interactions'));
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
         CURLOPT_POSTFIELDS     => $json,

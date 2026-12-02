@@ -50,6 +50,11 @@ return [
     // Záložní modely, když hlavní vrátí 503/500/504 (přetížení) nebo 429 (limit free tieru je na model).
     'GEMINI_FALLBACK_MODELS' => ['gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     'GEMINI_API_URL' => 'https://generativelanguage.googleapis.com/v1/interactions',
+    // Přirozený hlas Chytrolína (Gemini TTS, ověřeno 12/2026). '' = vypnuto → mluví hlas Androidu.
+    // Hlasy: Puck (veselý), Charon (klidný), Kore, Fenrir, Orus… Styl je pokyn, jak mluvit.
+    'GEMINI_TTS_MODEL' => 'gemini-3.8-flash-tts',
+    'GEMINI_TTS_VOICE' => 'Puck',
+    'GEMINI_TTS_STYLE' => 'přátelsky, klidně a přirozeně, jako dobrý kamarád; česky',
 
     // Fotky z Google Disku: service account (JSON klíč MIMO public/ a mimo git, např. /etc/chytrolin/drive.json)
     // a ID sdílené složky (z adresy https://drive.google.com/drive/folders/<ID>). Složku nasdílejte na e-mail service accountu.

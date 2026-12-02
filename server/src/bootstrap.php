@@ -42,4 +42,7 @@ require_once __DIR__ . '/news.php';
 require_once __DIR__ . '/search.php';
 require_once __DIR__ . '/drive.php';
 require_once __DIR__ . '/photos.php';
+require_once __DIR__ . '/radar.php';
+require_once __DIR__ . '/media.php';
+require_once __DIR__ . '/tts.php';
 require_once __DIR__ . '/admin_ui.php';

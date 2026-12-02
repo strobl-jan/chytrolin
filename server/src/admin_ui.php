@@ -21,6 +21,7 @@ function admin_header(string $title, ?array $admin = null): void
         'events.php'     => 'Kalendář',
         'recipes.php'    => 'Recepty',
         'categories.php' => 'Kategorie',
+        'media.php'      => 'Nápady a média',
         'photos.php'     => 'Fotky',
         'devices.php'    => 'Zařízení',
         'apk.php'        => 'Aplikace',

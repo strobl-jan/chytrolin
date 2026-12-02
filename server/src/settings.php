@@ -84,5 +84,9 @@ function client_config(): array
         'nightEnd'           => (string) setting('NIGHT_END'),
         'idleHomeSeconds'    => (int) config('IDLE_HOME_SECONDS', 120),
         'screensaverSeconds' => (int) config('SCREENSAVER_SECONDS', 300),
+        'naturalVoice'       => function_exists('tts_enabled') && tts_enabled(),
+        'background'         => is_file(storage_path('backgrounds/background.jpg')) ? (string) filemtime(storage_path('backgrounds/background.jpg')) : null,
+        'cityLat'            => (float) setting('LATITUDE'),
+        'cityLon'            => (float) setting('LONGITUDE'),
     ];
 }
