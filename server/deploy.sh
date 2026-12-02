@@ -15,6 +15,12 @@ if [[ ! -f "$SERVER_DIR/config.php" ]]; then
 fi
 
 echo "→ git pull"
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "CHYBA: na serveru jsou ručně upravené soubory, git pull by je přepsal:" >&2
+  git status --short --untracked-files=no >&2
+  echo "Pokud jsou ty úpravy už v repu, zahoďte je:  git checkout -- <soubor>   a spusťte deploy znovu." >&2
+  exit 1
+fi
 git pull --ff-only
 
 echo "→ kontrola syntaxe PHP"
@@ -25,7 +31,7 @@ echo "→ migrace databáze"
 "$PHP_BIN" "$SERVER_DIR/bin/migrate.php"
 
 echo "→ složky ve storage"
-mkdir -p "$SERVER_DIR"/storage/{cache,logs,recipes,photos} "$SERVER_DIR"/public/apk
+mkdir -p "$SERVER_DIR"/storage/{cache,logs,recipes,photos,backgrounds} "$SERVER_DIR"/public/apk
 
 echo "→ Vosk (detekce oslovení)"
 "$SERVER_DIR/bin/fetch-vosk.sh" >/dev/null || echo "   POZOR: Vosk se nepodařilo stáhnout – oslovení nebude fungovat, tlačítko Mluvit ano."
