@@ -64,6 +64,11 @@ return [
     // Naše videa: složka s videi na Disku (stejný service account, složku mu nasdílejte jako Čtenář).
     // Prázdné = jen videa nahraná přímo na server do server/storage/video-inbox. Převádí je ffmpeg (apt install ffmpeg).
     'DRIVE_VIDEO_FOLDER_ID' => '',
+    // Naše videa z OneDrivu (nebo jiného úložiště) přes rclone: název remote + složka a soubor s přihlášením
+    // (mimo git, zapisovatelný pro www-data – rclone do něj ukládá obnovený token). Návod: docs/DEPLOY.md krok 7b.
+    'RCLONE_VIDEO_REMOTE' => '',          // např. 'onedrive:maminka/videa'
+    'RCLONE_CONFIG'       => '/etc/chytrolin/rclone/rclone.conf',
+    // 'RCLONE_BIN' => 'rclone',
     // 'FFMPEG_BIN'  => 'ffmpeg',
     // 'FFPROBE_BIN' => 'ffprobe',
 

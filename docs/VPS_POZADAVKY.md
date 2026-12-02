@@ -39,6 +39,7 @@ Má i hlasového asistenta: na tabletu se rozpozná oslovení, dotaz se pošle n
 | Docker | Volitelně, jen pro SearXNG. Bez něj asistent funguje, jen neumí hledat na internetu. |
 | Nástroje | `git`, `curl`, `unzip`, `tar`, `sha256sum`, `cron` |
 | Videa | `ffmpeg` (převod vlastních videí pro tablet; bez něj se sekce Naše videa nenaplní) |
+| Videa z OneDrivu | volitelně `rclone` (aktuální verze z rclone.org), jen odchozí HTTPS na Microsoft |
 
 ### Výkon a místo
 Zátěž je velmi malá (jedno zařízení).

@@ -28,9 +28,9 @@ if (request_method() === 'POST') {
         case 'delete':
             if ($row) {
                 library_delete_files($row);
-                if ($row['source'] === 'drive') {
-                    // Z Disku by se při další synchronizaci vrátilo – jen skrýt a smazat převedený soubor
-                    db_query("UPDATE library_videos SET hidden = 1, status = 'error', attempts = ?, error = 'Smazáno v adminu (na Disku zůstává).', file = NULL WHERE id = ?",
+                if ($row['source'] !== 'inbox') {
+                    // Z cloudu by se při další synchronizaci vrátilo – jen skrýt a smazat převedený soubor
+                    db_query("UPDATE library_videos SET hidden = 1, status = 'error', attempts = ?, error = 'Smazáno v adminu (v cloudu zůstává).', file = NULL WHERE id = ?",
                         [LIBRARY_MAX_ATTEMPTS, $id]);
                 } else {
                     db_query('DELETE FROM library_videos WHERE id = ?', [$id]);
@@ -63,8 +63,13 @@ admin_header('Naše videa', $admin);
 <div class="card">
   <?php if (config('DRIVE_VIDEO_FOLDER_ID')): ?>
     Zdroj: složka na Google Disku (<code><?= e(config('DRIVE_VIDEO_FOLDER_ID')) ?></code>) přes service account<?= is_readable((string) config('DRIVE_KEY_FILE', '')) ? '' : ' <span class="badge err">chybí klíč DRIVE_KEY_FILE</span>' ?>.
-  <?php else: ?>
-    <span class="badge warn">Google Disk pro videa není nastavený</span> (<code>DRIVE_VIDEO_FOLDER_ID</code> v config.php).
+  <?php endif; ?>
+  <?php if (rclone_remote() !== ''): ?>
+    Zdroj: <code><?= e(rclone_remote()) ?></code> přes rclone
+    <?= is_readable((string) config('RCLONE_CONFIG', '')) ? '' : ' <span class="badge err">nejde přečíst RCLONE_CONFIG</span>' ?>.
+  <?php endif; ?>
+  <?php if (!config('DRIVE_VIDEO_FOLDER_ID') && rclone_remote() === ''): ?>
+    <span class="badge warn">Cloud pro videa není nastavený</span> (<code>RCLONE_VIDEO_REMOTE</code> nebo <code>DRIVE_VIDEO_FOLDER_ID</code> v config.php).
   <?php endif; ?>
   Videa jde nahrát i rovnou na server do <code><?= e(library_inbox_dir()) ?></code> (scp/SFTP); po převodu se originál ze schránky smaže.<br>
   ffmpeg: <?= library_tools_ok() ? '<span class="badge">OK</span>' : '<span class="badge err">chybí – sudo apt install ffmpeg</span>' ?>
@@ -84,7 +89,7 @@ admin_header('Naše videa', $admin);
   <?php foreach ($rows as $r): $fid = 'lib' . (int) $r['id']; [$cls, $label] = $labels[$r['status']] ?? ['warn', $r['status']]; ?>
   <tr>
     <td><input form="<?= $fid ?>" type="text" name="title" value="<?= e($r['title']) ?>" maxlength="200" required style="min-width:20em"></td>
-    <td class="muted"><?= e($r['source_name']) ?><br><?= $r['source'] === 'drive' ? 'Disk' : 'server' ?>
+    <td class="muted"><?= e($r['source_name']) ?><br><?= ['drive' => 'Google Disk', 'rclone' => 'OneDrive'][$r['source']] ?? 'server' ?>
       <?= $r['source_size'] ? ' · ' . e($size((int) $r['source_size'])) : '' ?></td>
     <td><span class="badge <?= $cls ?>"><?= e($label) ?></span>
       <?= $r['error'] ? '<br><small>' . e($r['error']) . '</small>' : '' ?>

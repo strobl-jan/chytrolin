@@ -26,7 +26,8 @@ try {
     if ($s['converted'] || $s['removed'] || $s['errors']) {
         app_log('info', $msg, $s['errors'] ? ['errors' => array_slice($s['errors'], 0, 5)] : []);
     }
-    file_put_contents($statusFile, json_encode(['at' => time(), 'ok' => true, 'summary' => $s], JSON_UNESCAPED_UNICODE));
+    file_put_contents($statusFile, json_encode(['at' => time(), 'ok' => !$s['errors'], 'error' => implode(' · ', array_slice($s['errors'], 0, 3)),
+        'summary' => $s], JSON_UNESCAPED_UNICODE));
 } catch (Throwable $e) {
     app_log('error', 'Video sync: ' . $e->getMessage());
     file_put_contents($statusFile, json_encode(['at' => time(), 'ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE));

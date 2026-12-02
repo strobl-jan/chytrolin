@@ -63,18 +63,33 @@ Bez klíče aplikace normálně běží, asistent jen řekne „Asistent zatím 
 5. ID složky z adresy `https://drive.google.com/drive/folders/<ID>` → `DRIVE_FOLDER_ID`.
 6. Test: `php server/cron/drive_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
 
-## 7b. Naše videa (vlastní videa z Disku)
+## 7b. Naše videa (vlastní videa z Google Disku nebo OneDrivu)
 Tablet přehrává jen videa z našeho serveru. Cron je stáhne z Disku a převede na MP4 (H.264 + AAC stereo),
 protože MKV, dabing v AC3/DTS ani HEVC Android WebView spolehlivě nepřehraje. Převod jednoho 45min dílu trvá podle
 CPU zhruba 10–45 minut (běží s nízkou prioritou), převedený díl má typicky 0,4–1 GB.
 1. `sudo apt install ffmpeg`
-2. Stejný service account jako u fotek (krok 7): složku s videi mu nasdílejte jako *Čtenář*.
+2. **Varianta Google Disk:** stejný service account jako u fotek (krok 7) – složku s videi mu nasdílejte jako *Čtenář*.
 3. ID složky (`https://drive.google.com/drive/folders/<ID>`) → `DRIVE_VIDEO_FOLDER_ID` v `config.php`.
 4. Cron `video_sync.php` (níže). Ručně s výpisem: `sudo -u www-data php server/cron/video_sync.php -v`
 5. Stav, přejmenování dílů a smazání: admin → **Naše videa**.
 
-Bez Google Disku jde video nahrát rovnou na server do `server/storage/video-inbox/` (scp/SFTP, vlastník www-data);
-cron ho převede a originál ze schránky smaže. Smazání videa na Disku ho smaže i z tabletu.
+**Varianta OneDrive (bez Google Cloudu a bez platební karty)** – přes [rclone](https://rclone.org/onedrive/), který má
+pro OneDrive vlastní přihlašovací aplikaci (vlastní registrace u Microsoftu by chtěla Azure účet s kartou):
+1. Na VPS aktuální rclone (balík v apt bývá starý): `sudo -v ; curl https://rclone.org/install.sh | sudo bash`
+2. Na svém počítači s prohlížečem (rclone pro Windows/Mac z rclone.org) spusťte `rclone config`:
+   `n` (nový) → název `onedrive` → typ `onedrive` → client_id a client_secret prázdné →
+   *Edit advanced config?* `y` → u `access_scopes` zvolte **Read only access** (`Files.Read Files.Read.All Sites.Read.All offline_access`),
+   ostatní Enter → přihlášení v prohlížeči → `OneDrive Personal or Business` → vyberte svůj disk → potvrďte.
+3. Sekci `[onedrive]` ze souboru, který ukáže `rclone config file`, zkopírujte na VPS:
+   `sudo mkdir -p /etc/chytrolin/rclone && sudo nano /etc/chytrolin/rclone/rclone.conf`
+   `sudo chown -R www-data: /etc/chytrolin/rclone && sudo chmod 700 /etc/chytrolin/rclone && sudo chmod 600 /etc/chytrolin/rclone/rclone.conf`
+   (složka musí být zapisovatelná pro www-data – rclone do ní ukládá obnovený token). Soubor je tajný, nikdy do gitu.
+4. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:maminka/videa`
+5. `config.php`: `'RCLONE_VIDEO_REMOTE' => 'onedrive:maminka/videa'`, `'RCLONE_CONFIG' => '/etc/chytrolin/rclone/rclone.conf'`.
+   Prohledávají se i podsložky. Přihlášení se při každém běhu cronu obnoví; nepoužité vyprší zhruba po 90 dnech (pak znovu krok 2–3).
+
+Bez cloudu jde video nahrát rovnou na server do `server/storage/video-inbox/` (scp/SFTP, vlastník www-data);
+cron ho převede a originál ze schránky smaže. Smazání videa v cloudu ho smaže i z tabletu.
 
 ## 8. SearXNG (hledání pro asistenta)
 ```bash
