@@ -12,3 +12,5 @@
 .wt-score { font-size: 28px; font-weight: 650; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .wt-count { font-size: 96px; font-weight: 650; line-height: 1; }
 .wt-log { font-size: 22px; padding-left: 28px; max-height: 420px; overflow: auto; }
+
+.wt-log li.miss { color: var(--ink-3); }

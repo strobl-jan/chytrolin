@@ -52,7 +52,11 @@ export async function initAssistant(config, { screen }) {
   getScreen = screen;
   setNaturalVoice(config.naturalVoice);
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
-  engine = new WakeEngine({ phrases: config.wakePhrases, threshold: config.wakeThreshold, grammar: config.wakeGrammar || [] });
+  engine = new WakeEngine({
+    phrases: config.wakePhrases, threshold: config.wakeThreshold, grammar: config.wakeGrammar || [],
+    noiseSuppression: Boolean(config.wakeNoiseSuppression), minConf: config.wakeMinConf ?? 0.6,
+    gain: config.wakeGain ?? 1, partial: Boolean(config.wakePartial),
+  });
   engine.addEventListener('state', notifyStatus);
   engine.addEventListener('wake', (e) => { lastWakeText = e.detail?.text || ''; activate('wake'); });
   engine.addEventListener('command', (e) => onCommand(e.detail.command));

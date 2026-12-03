@@ -26,7 +26,14 @@ $('threshold').addEventListener('input', (e) => setThr(Number(e.target.value)));
 
 async function start() {
   const grammar = params.get('grammar') ? JSON.parse(params.get('grammar')) : (config.wakeGrammar || []);
-  engine = new WakeEngine({ phrases: config.wakePhrases, threshold, grammar });
+  const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
+  engine = new WakeEngine({
+    phrases: config.wakePhrases, threshold, grammar,
+    minConf: num('minconf', config.wakeMinConf ?? 0.6),
+    gain: num('gain', config.wakeGain ?? 1),
+    noiseSuppression: params.has('ns') ? params.get('ns') === '1' : (config.wakeNoiseSuppression ?? false),
+    partial: params.has('partial') ? params.get('partial') === '1' : (config.wakePartial ?? false),
+  });
   if (params.has('nofuzzy')) engine.fuzzyEnabled = false;
   window.__wakeEngine = engine; // pro automatické testy
   engine.addEventListener('state', (e) => {
@@ -39,6 +46,15 @@ async function start() {
     $('match').textContent = match ? `„${match}“` : '';
     $('bar').style.width = `${Math.round(score * 100)}%`;
     $('bar').classList.toggle('hit', score >= threshold);
+  });
+  // Co rozpoznávač slyšel, když oslovení nebylo přijato – z dálky se často ztratí slabika
+  engine.addEventListener('grammar', (e) => {
+    const { text, conf, phrase, accepted } = e.detail;
+    if (accepted || !/chytr|lín/.test(text)) return;
+    const li = document.createElement('li');
+    li.className = 'miss';
+    li.textContent = `${new Date().toLocaleTimeString('cs-CZ')} – neprošlo: „${text}“${phrase ? ` (jistota ${conf.toFixed(2)})` : ''}`;
+    $('log').prepend(li);
   });
   engine.addEventListener('wake', (e) => {
     count++;

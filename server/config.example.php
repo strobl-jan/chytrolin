@@ -30,6 +30,12 @@ return [
     // není, model ho slyší jako „chytrý lín“. Ověřeno testem: 0 falešných aktivací z běžné řeči.
     // Při změně jména otestujte nové fráze na /wake-test.html.
     'WAKE_GRAMMAR'   => ['hej chytrý lín', 'ahoj chytrý lín', 'hej chytré lín', 'ahoj chytré lín'],
+    // Citlivost oslovení (jde měnit i v adminu → Nastavení). Potlačení šumu v prohlížeči v testu
+    // „spolklo“ oslovení z dálky, proto je ve výchozím stavu vypnuté.
+    'WAKE_NOISE_SUPPRESSION' => false,
+    'WAKE_MIN_CONF'  => 0.6,
+    'WAKE_MIC_GAIN'  => 1,
+    'WAKE_PARTIAL'   => false,
 
     // Počasí
     'CITY_NAME' => 'České Budějovice',

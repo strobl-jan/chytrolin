@@ -51,7 +51,8 @@ admin_header('Nastavení', $admin);
     <?php endif; ?>
     <?= field_error($errors, $key) ?>
   <?php endforeach; ?>
-  <p class="hint">Oslovení ladíte na tabletu na <a href="/wake-test.html">/wake-test.html</a>. Když Chytrolín skáče do řeči, prodlužte pauzu (např. 2000);
+  <p class="hint">Oslovení ladíte na tabletu na <a href="/wake-test.html">/wake-test.html</a> – zkuste ho z místa, kde máma obvykle stojí.
+    Když nereaguje z dálky: zesílení 2–3, případně jistotu 0,5. Když se spouští sám od televize: jistotu zpět na 0,6–0,7. Když Chytrolín skáče do řeči, prodlužte pauzu (např. 2000);
     když po dotazu zbytečně dlouho čeká, zkraťte ji. Souřadnice určují předpověď počasí a domov na radaru.</p>
   <div class="form-actions"><button class="btn" type="submit">Uložit</button></div>
 </form>

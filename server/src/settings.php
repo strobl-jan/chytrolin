@@ -6,13 +6,18 @@ declare(strict_types=1);
 
 /**
  * Nastavení editovatelná v adminu: klíč => [popisek, typ].
- * Typy: text, phrases (seznam po řádcích), float, time, coord, bool (zaškrtávátko), ms (milisekundy 500–5000).
+ * Typy: text, phrases (seznam po řádcích), float, time, coord, bool (zaškrtávátko), ms (milisekundy 500–5000),
+ * gain (zesílení 1–8).
  */
 const EDITABLE_SETTINGS = [
     'ASSISTANT_NAME' => ['Jméno asistenta', 'text'],
     'WAKE_PHRASES'   => ['Oslovení (každé na nový řádek)', 'phrases'],
     'WAKE_GRAMMAR'   => ['Oslovení pro rozpoznávač – slovy, která model zná (každé na nový řádek)', 'phrases'],
     'WAKE_THRESHOLD' => ['Práh záložní fuzzy shody (0–1)', 'float'],
+    'WAKE_NOISE_SUPPRESSION' => ['Potlačení šumu mikrofonu (z dálky může spolknout i hlas – výchozí vypnuto)', 'bool'],
+    'WAKE_MIN_CONF'  => ['Jistota pro oslovení (0–1, nižší = citlivější, ale víc planých poplachů; výchozí 0,6)', 'float'],
+    'WAKE_MIC_GAIN'  => ['Zesílení mikrofonu pro oslovení (1–8, výchozí 1)', 'gain'],
+    'WAKE_PARTIAL'   => ['Stačí část oslovení („ahoj chytrý…“) – citlivější, ale planě reaguje i na „ahoj, chytrá holko“', 'bool'],
     'VOICE_SILENCE_MS' => ['Pauza v řeči, po které Chytrolín přestane poslouchat (ms, výchozí 1500)', 'ms'],
     'VOICE_DEBUG'    => ['Ladění poslechu: ukládat nahrávky dotazů na 3 dny a ukázat je v Asistentovi', 'bool'],
     'NIGHT_START'    => ['Noční režim od (HH:MM)', 'time'],
@@ -20,6 +25,15 @@ const EDITABLE_SETTINGS = [
     'CITY_NAME'      => ['Město (název pro zobrazení)', 'text'],
     'LATITUDE'       => ['Zeměpisná šířka', 'coord'],
     'LONGITUDE'      => ['Zeměpisná délka', 'coord'],
+];
+
+/** Výchozí hodnoty pro nastavení, která ve starším config.php chybějí. */
+const SETTING_DEFAULTS = [
+    'VOICE_SILENCE_MS' => 1500,
+    'WAKE_NOISE_SUPPRESSION' => false,
+    'WAKE_MIN_CONF' => 0.6,
+    'WAKE_MIC_GAIN' => 1,
+    'WAKE_PARTIAL' => false,
 ];
 
 function setting(string $key): mixed
@@ -36,7 +50,7 @@ function setting(string $key): mixed
             app_log('warning', 'Nelze načíst nastavení: ' . $e->getMessage());
         }
     }
-    return array_key_exists($key, $cache) ? $cache[$key] : config($key);
+    return array_key_exists($key, $cache) ? $cache[$key] : config($key, SETTING_DEFAULTS[$key] ?? null);
 }
 
 function setting_save(string $key, mixed $value): void
@@ -67,6 +81,9 @@ function setting_parse(string $key, string $raw): array
             return ($v !== false && abs($v) <= 180) ? [$v, null] : [null, 'Neplatná souřadnice.'];
         case 'bool':
             return [in_array($raw, ['1', 'on', 'true'], true), null];
+        case 'gain':
+            $v = filter_var(str_replace(',', '.', $raw), FILTER_VALIDATE_FLOAT);
+            return ($v !== false && $v >= 1 && $v <= 8) ? [$v, null] : [null, 'Zesílení musí být číslo 1–8.'];
         case 'ms':
             $v = filter_var($raw, FILTER_VALIDATE_INT);
             return ($v !== false && $v >= 500 && $v <= 5000) ? [$v, null] : [null, 'Zadejte číslo 500–5000.'];
@@ -86,6 +103,10 @@ function client_config(): array
         'wakePhrases'        => (array) setting('WAKE_PHRASES'),
         'wakeThreshold'      => (float) setting('WAKE_THRESHOLD'),
         'wakeGrammar'        => array_values(array_map('strval', (array) (setting('WAKE_GRAMMAR') ?? []))),
+        'wakeNoiseSuppression' => (bool) (setting('WAKE_NOISE_SUPPRESSION') ?? false),
+        'wakeMinConf'        => (float) (setting('WAKE_MIN_CONF') ?? 0.6),
+        'wakeGain'           => (float) (setting('WAKE_MIC_GAIN') ?? 1),
+        'wakePartial'        => (bool) (setting('WAKE_PARTIAL') ?? false),
         'cityName'           => (string) setting('CITY_NAME'),
         'nightStart'         => (string) setting('NIGHT_START'),
         'nightEnd'           => (string) setting('NIGHT_END'),

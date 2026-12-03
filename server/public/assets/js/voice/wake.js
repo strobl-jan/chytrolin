@@ -6,6 +6,7 @@ import { DISTRACTORS } from './distractors.js';
 
 const SAMPLE_RATE = 16000;
 const COOLDOWN_MS = 2500;
+const PARTIAL_MIN_CONF = 0.7;
 
 let loadPromise = null;
 
@@ -26,9 +27,16 @@ export class WakeEngine extends EventTarget {
    * @param {string[]} o.phrases   oslovení z configu (pro fuzzy shodu a zobrazení)
    * @param {number}   o.threshold práh fuzzy shody 0–1
    * @param {string[]} o.grammar   oslovení složené ze slov, která model zná (např. „hej chytrý lín“) – hlavní detekce
+   * @param {number}   o.minConf   minimální jistota rozpoznávače pro oslovení (nižší = citlivější)
+   * @param {number}   o.gain      softwarové zesílení mikrofonu (1 = beze změny)
+   * @param {boolean}  o.noiseSuppression  potlačení šumu prohlížečem (z dálky může „spolknout“ i hlas)
+   * @param {boolean}  o.partial   stačí část oslovení („ahoj chytrý…“, „chytrý lín“) – z dálky se poslední slabika ztrácí
    */
-  constructor({ phrases, threshold, grammar = [] }) {
+  constructor({ phrases, threshold, grammar = [], minConf = 0.6, gain = 1, noiseSuppression = false, partial = false }) {
     super();
+    this.partial = partial;
+    this.gain = gain;
+    this.noiseSuppression = noiseSuppression;
     this.phrases = phrases;
     this.threshold = threshold;
     this.grammar = grammar;
@@ -40,7 +48,7 @@ export class WakeEngine extends EventTarget {
     this.recognizer = null;
     this.lastWake = 0;
     this.commands = null;        // {jméno: [varianty]} – krátké povely bez oslovení
-    this.grammarMinConf = 0.6;
+    this.grammarMinConf = minConf;
     // Záložní fuzzy shoda z volného přepisu. Ve výchozím stavu vypnutá: v testu dávala
     // falešné aktivace („chytrý a líný“). Zapne se, když není k dispozici gramatika.
     this.fuzzyEnabled = !grammar.length;
@@ -58,14 +66,23 @@ export class WakeEngine extends EventTarget {
     this.setState('loading');
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        audio: { echoCancellation: true, noiseSuppression: this.noiseSuppression, autoGainControl: true, channelCount: 1 },
         video: false,
       });
       this.ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
       await this.ctx.audioWorklet.addModule('/assets/js/voice/mic-worklet.js');
       const source = this.ctx.createMediaStreamSource(this.stream);
       const tap = new AudioWorkletNode(this.ctx, 'mic-tap');
-      source.connect(tap);
+      // Zesílení s měkkým omezením (hlasitý zvuk zblízka se nepřebudí do zkreslení)
+      const amp = this.ctx.createGain();
+      amp.gain.value = this.gain;
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.1;
+      source.connect(amp).connect(limiter).connect(tap);
       // Worklet musí být připojený k výstupu, aby běžel; výstup je tichý (nulové zesílení)
       const mute = this.ctx.createGain();
       mute.gain.value = 0;
@@ -117,22 +134,37 @@ export class WakeEngine extends EventTarget {
     const words = (result.result || []).filter((w) => w.word !== '[unk]');
     const text = words.map((w) => w.word).join(' ');
     if (!text) return;
-    // Oslovení = celá fráze jako souvislá posloupnost slov (např. „hej chytrý lín“)
-    let phrase = null;
-    let conf = 0;
-    for (const g of this.grammar) {
-      const gw = g.split(' ');
+    // Oslovení = celá fráze jako souvislá posloupnost slov (např. „hej chytrý lín“).
+    // Částečná shoda (všechna slova kromě prvního nebo posledního, tj. „ahoj chytrý“ / „chytrý lín“)
+    // platí jen s vyšší jistotou – z dálky rozpoznávač poslední slabiku „-líne“ často ztratí.
+    const find = (gw) => {
       for (let i = 0; i + gw.length <= words.length; i++) {
         if (gw.every((w, k) => words[i + k].word === w)) {
-          phrase = g;
-          conf = gw.reduce((a, _, k) => a + words[i + k].conf, 0) / gw.length;
-          break;
+          return gw.reduce((a, _, k) => a + words[i + k].conf, 0) / gw.length;
         }
       }
-      if (phrase) break;
+      return null;
+    };
+    let phrase = null;
+    let conf = 0;
+    let partial = false;
+    for (const g of this.grammar) {
+      const c = find(g.split(' '));
+      if (c !== null) { phrase = g; conf = c; break; }
     }
-    this.emit('grammar', { text, conf, phrase });
-    if (!phrase || conf < this.grammarMinConf) return;
+    if (!phrase && this.partial) {
+      for (const g of this.grammar) {
+        const gw = g.split(' ');
+        if (gw.length < 3) continue;
+        for (const part of [gw.slice(0, -1), gw.slice(1)]) {
+          const c = find(part);
+          if (c !== null && c > conf) { phrase = part.join(' '); conf = c; partial = true; }
+        }
+      }
+    }
+    const minConf = partial ? Math.max(this.grammarMinConf, PARTIAL_MIN_CONF) : this.grammarMinConf;
+    this.emit('grammar', { text, conf, phrase, partial, accepted: Boolean(phrase) && conf >= minConf });
+    if (!phrase || conf < minConf) return;
     const now = Date.now();
     if (now - this.lastWake <= COOLDOWN_MS) return;
     this.lastWake = now;
