@@ -45,3 +45,29 @@ export function beep() {
   if (!ac) return;
   tone(ac, 880, ac.currentTime + 0.02, 0.25, 0.2);
 }
+
+/**
+ * Budík: opakované trojité pípnutí, dokud se nezastaví. Hlasitost během první půlminuty
+ * pomalu stoupá; po 10 minutách zvoní už jen jednou za 15 s (pořád, dokud se neodklikne).
+ * @returns {{stop: () => void, hold: (ms: number) => void}}  hold = na chvíli ztichnout (např. při čtení nahlas)
+ */
+export function alarm() {
+  const ac = context();
+  const started = Date.now();
+  let holdUntil = 0;
+  let timer = null;
+  const ring = () => {
+    const elapsed = Date.now() - started;
+    if (ac && Date.now() >= holdUntil) {
+      const vol = Math.min(0.55, 0.22 + elapsed / 30000 * 0.33);
+      const t = ac.currentTime + 0.02;
+      for (let i = 0; i < 3; i++) tone(ac, i === 2 ? 1174.66 : 987.77, t + i * 0.22, 0.16, vol);
+    }
+    timer = setTimeout(ring, elapsed < 10 * 60 * 1000 ? 1600 : 15000);
+  };
+  ring();
+  return {
+    stop() { clearTimeout(timer); },
+    hold(ms) { holdUntil = Date.now() + ms; },
+  };
+}

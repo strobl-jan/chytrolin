@@ -7,7 +7,8 @@ import { initReminders, isActive as reminderActive } from './reminders.js';
 import * as saver from './modules/screensaver.js';
 import { bridge } from './bridge.js';
 import { initKioskExit } from './kiosk.js';
-import { initAssistant, isActive as assistantActive } from './assistant.js';
+import { initAssistant, isActive as assistantActive, setAlarmDismiss } from './assistant.js';
+import { initAlerts, isRinging } from './alerts.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -110,13 +111,18 @@ initIdle({
   config,
   isHome: () => currentName === 'home',
   goHome: () => go('home'),
-  isBlocked: () => reminderActive() || assistantActive(),
+  isBlocked: () => reminderActive() || assistantActive() || isRinging(),
   saver,
 });
 
 initReminders({
   assistantName: config.assistantName,
   onShow: () => saver.hide(),
+});
+
+initAlerts({
+  onRing: () => saver.hide(),
+  setVoiceDismiss: (fn) => setAlarmDismiss(fn), // „vypni“ / „stop“ bez oslovení, jen během zvonění
 });
 
 // --------------------------------------------------------------- hlášení stavu a aktualizace
@@ -143,7 +149,7 @@ async function heartbeat() {
 }
 
 function maybeApplyUpdate() {
-  if (!pendingVersion || reminderActive() || assistantActive()) return;
+  if (!pendingVersion || reminderActive() || assistantActive() || isRinging()) return;
   const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
   if (calm) reloadApp(pendingVersion);
 }

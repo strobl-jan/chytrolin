@@ -6,6 +6,7 @@
 import { api } from '../api.js';
 import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp, button } from '../ui.js';
 import * as saver from './screensaver.js';
+import { openTimerDialog } from '../alerts.js';
 
 const REFRESH_MS = 5 * 60 * 1000;
 const PHOTO_MS = 20000;
@@ -17,7 +18,8 @@ export default {
     const dateEl = h('div', { class: 'clock-date' });
     const namesEl = h('div', { class: 'clock-names' });
     const holidayEl = h('div', { class: 'holiday-chip', hidden: true });
-    const clock = h('section', { class: 'card clock-card' }, timeEl, dateEl, holidayEl, namesEl);
+    const clock = h('section', { class: 'card clock-card' }, timeEl, dateEl, holidayEl, namesEl,
+      button('Minutka', () => openTimerDialog(), { cls: 'timer-btn', icon: 'timer', iconSize: 20 }));
 
     const weatherCard = h('section', { class: 'card home-weather', role: 'button', 'aria-label': 'Počasí na týden', onclick: () => go('weather') },
       h('div', { class: 'eyebrow', text: config.cityName || 'Počasí' }), h('div', { class: 'empty', text: 'Načítám…' }));

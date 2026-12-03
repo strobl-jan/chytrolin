@@ -1,9 +1,10 @@
-// Levé menu: všechny části aplikace + Chytrolín (avatar, Mluvit) + mini přehrávač rádia/videa.
+// Levé menu: všechny části aplikace + odpočty upozornění + mini přehrávač rádia/videa + Chytrolín (avatar, Mluvit).
 
 import { h, icon, go, hhmm, button, setChildren } from './ui.js';
 import { Avatar } from './avatar.js';
 import { activate as askAssistant, onStatus } from './assistant.js';
 import * as player from './player.js';
+import { alertsWidget } from './alerts.js';
 
 export const NAV = [
   { route: 'home', label: 'Domů', icon: 'home' },
@@ -41,6 +42,7 @@ export function initSidebar(el, config) {
   el.append(
     h('div', { class: 'brand' }, h('span', { class: 'brand-name', text: config.assistantName }), timeEl),
     h('nav', { class: 'nav' }, items.map((i) => i.el)),
+    alertsWidget(),
     mini,
     dock,
   );

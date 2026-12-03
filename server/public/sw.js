@@ -31,6 +31,7 @@ const SHELL_FILES = [
   '/assets/fonts/inter-latin-ext.woff2',
   '/assets/js/player.js',
   '/assets/js/sidebar.js',
+  '/assets/js/alerts.js',
   '/assets/js/avatar.js',
   '/assets/js/idle.js',
   '/assets/js/reminders.js',

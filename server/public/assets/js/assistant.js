@@ -18,12 +18,15 @@ const MAX_FOLLOW_UPS = 4;
 const MAX_BUBBLES = 8;
 const YES_NO = { yes: ['ano', 'jo', 'jasně', 'určitě', 'potvrzuji', 'můžeš'], no: ['ne', 'nechci', 'zrušit', 'zruš', 'nemusíš'] };
 const COOKING = { next: ['další', 'dál', 'dále'], prev: ['zpátky', 'zpět', 'předchozí'], read: ['přečti', 'přečíst', 'čti'] };
+// Během zvonění budíku jde vypnout i hlasem, bez oslovení
+const ALARM = { alarm_off: ['vypni', 'vypnout', 'stop', 'dost', 'ticho', 'rozumím', 'dobře'] };
 
 let engine = null;
 let cfg = null;
 let busy = false;
 let open = false;
 let cookingCommands = false;
+let alarmDismiss = null;
 let pendingConfirm = null;
 let closeTimer = null;
 let currentRecording = null;
@@ -64,6 +67,7 @@ export async function initAssistant(config, { screen }) {
 }
 
 function onCommand(cmd) {
+  if (cmd === 'alarm_off' && alarmDismiss) { alarmDismiss(); return; }
   if (pendingConfirm && (cmd === 'yes' || cmd === 'no')) { answerConfirm(cmd === 'yes'); return; }
   if (cookingCommands && !busy && window.chytrolinCooking) {
     if (cmd === 'next') window.chytrolinCooking.next();
@@ -77,8 +81,13 @@ export function setCookingCommands(on) {
   cookingCommands = on;
   applyCommands();
 }
+/** Budík zvoní → povel „vypni“ / „stop“ (fn), nebo null po vypnutí. */
+export function setAlarmDismiss(fn) {
+  alarmDismiss = fn;
+  applyCommands();
+}
 function applyCommands() {
-  const cmds = { ...(cookingCommands ? COOKING : {}), ...(pendingConfirm ? YES_NO : {}) };
+  const cmds = { ...(cookingCommands ? COOKING : {}), ...(pendingConfirm ? YES_NO : {}), ...(alarmDismiss ? ALARM : {}) };
   engine?.setCommands(Object.keys(cmds).length ? cmds : null);
 }
 
@@ -279,6 +288,7 @@ function runActions(actions) {
     else if (a.type === 'radio') player.playRadio(a.station || null);
     else if (a.type === 'stop_media') player.stop();
     else if (a.type === 'video') { player.requestVideo(a.video); go('videos'); }
+    else if (a.type === 'alerts') window.dispatchEvent(new CustomEvent('chytrolin:alerts')); // odpočet se hned ukáže v menu
   }
 }
 

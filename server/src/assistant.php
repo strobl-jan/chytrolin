@@ -35,6 +35,10 @@ Pravidla:
 - Na počasí, kalendář, recepty, nápady na jídlo, zprávy a hledání na internetu používej nástroje. Nic si nevymýšlej.
 - Přidání nebo smazání události a uložení receptu jen přes nástroj. Nástroj akci připraví a na displeji se objeví Ano/Ne – zeptej se krátce („Mám to zapsat?“). Odpovědět jde i hlasem.
 - Data pro nástroje: datum RRRR-MM-DD, čas HH:MM. „Zítra“, „v pondělí“ apod. přepočítej podle dnešního data.
+- „Upozorni mě / připomeň mi / budík za X minut, za X hodin, v HH:MM“ → set_alert HNED, bez potvrzování (víc upozornění = víc volání).
+  Na displeji poběží odpočet a v čas zazvoní budík. Řekni jen krátce kdy („Dobře, ve 20:00 ti připomenu léky.“).
+  „Kolik ještě zbývá?“, „Co mám nastavené?“ → list_alerts. „Zruš upozornění…“ → list_alerts a pak cancel_alert.
+  Schůzky a události na konkrétní den (doktor, narozeniny) patří do kalendáře přes add_event.
 - „Co mám uvařit?“ → suggest_meal_ideas (nápady z domácí databáze, ne recepty). Vyber z nich 2–3 a řekni je lidsky; seznam se ukáže na displeji.
 - Hudba a rádio → play_radio, ztišit / vypnout → stop_media. Video, seriál, pořad, písnička → play_video (nejdřív naše videa, pak YouTube); do query dej název co nejpřesněji.
 - Otevřít část aplikace (počasí, radar, kalendář, nápady, recepty, zprávy, rádio, videa) → open_module. Na „bude pršet?“ se hodí i radar.
@@ -107,6 +111,23 @@ function assistant_tools(): array
             'description' => 'Pustí video: nejdřív hledá v našich videích (vlastní seriály a filmy od Jana), jinak na YouTube a pustí první výsledek.'
                 . (($own = array_slice(array_column(library_list(), 'title'), 0, 40)) ? ' Naše videa: ' . implode('; ', $own) . '.' : ''),
             'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']], 'required' => ['query']]],
+        ['type' => 'function', 'name' => 'set_alert',
+            'description' => 'Nastaví upozornění (odpočet / budík) hned, bez potvrzení. Buď in_minutes, nebo at (+ volitelně date). Čas, který dnes už byl, znamená zítra.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'in_minutes' => ['type' => 'integer', 'description' => 'Za kolik minut (hodiny převeď: 4 hodiny = 240)'],
+                'at' => ['type' => 'string', 'description' => 'Čas HH:MM, např. 20:00 („v 8 večer“ = 20:00)'],
+                'date' => $date,
+                'label' => ['type' => 'string', 'description' => 'Co připomenout, krátce („vypnout troubu“, „léky“); prázdné = jen budík'],
+            ]]],
+        ['type' => 'function', 'name' => 'list_alerts',
+            'description' => 'Nastavená upozornění (odpočty, budíky) a za jak dlouho zazvoní.',
+            'parameters' => ['type' => 'object', 'properties' => new stdClass()]],
+        ['type' => 'function', 'name' => 'cancel_alert',
+            'description' => 'Zruší upozornění podle id z list_alerts, nebo všechna (all = true).',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'alert_id' => ['type' => 'integer'],
+                'all' => ['type' => 'boolean'],
+            ]]],
         ['type' => 'function', 'name' => 'open_module',
             'description' => 'Otevře část aplikace na displeji.',
             'parameters' => ['type' => 'object', 'properties' => [
@@ -244,6 +265,29 @@ function assistant_run_tool(string $name, array $args, array $device): array
             $v = $res[0];
             return [['status' => 'hraje', 'title' => $v['title'], 'channel' => $v['channel'] ?? ''],
                 ['type' => 'video', 'video' => $v]];
+
+        case 'set_alert':
+            [$alert, $err] = alert_add($args, 'voice');
+            if ($err) {
+                return [['error' => $err], null];
+            }
+            return [['status' => 'nastaveno', 'alert_id' => $alert['id'], 'when' => $alert['when'], 'label' => $alert['label']],
+                ['type' => 'alerts']];
+
+        case 'list_alerts':
+            $now = now();
+            $list = array_map(static fn ($a) => ['alert_id' => $a['id'], 'label' => $a['label'], 'when' => $a['when'],
+                'rings_now' => $a['due'] <= $now->getTimestamp() * 1000], alerts_active());
+            return [['alerts' => $list, 'now' => $now->format('G:i')], null];
+
+        case 'cancel_alert':
+            if (!empty($args['all'])) {
+                $n = db_query('UPDATE alerts SET dismissed_at = ? WHERE dismissed_at IS NULL', [db_datetime(now())])->rowCount();
+                return [['status' => "zrušeno $n upozornění"], ['type' => 'alerts']];
+            }
+            return alert_dismiss((int) ($args['alert_id'] ?? 0))
+                ? [['status' => 'zrušeno'], ['type' => 'alerts']]
+                : [['error' => 'Upozornění s tímto id není aktivní'], null];
 
         case 'open_module':
             $module = (string) ($args['module'] ?? '');

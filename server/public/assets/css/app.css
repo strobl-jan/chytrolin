@@ -130,6 +130,22 @@ img { display: block; max-width: 100%; }
 .dock-name { font-weight: 700; font-size: 17px; }
 .dock .btn { grid-column: 1 / -1; min-height: 48px; }
 
+/* Odpočty v menu */
+.alerts-widget { margin-top: 6px; padding: 6px; border-radius: var(--r-sm); background: var(--accent-soft); display: flex; flex-direction: column; gap: 2px; }
+.alerts-widget[hidden] { display: none; }
+.alert-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 0 2px 6px; }
+.alert-row > .icon { color: var(--accent-text); }
+.alert-row.due > .icon { color: var(--holiday); animation: alarm-shake 0.6s ease-in-out infinite; }
+.al-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.al-label { font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-left { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.alert-row .btn { min-height: 40px; min-width: 40px; padding: 0 10px; border-radius: 10px; font-size: 15px; }
+.alert-row .btn.icon-only { width: 40px; padding: 0; background: transparent; border-color: transparent; }
+.btn.danger { background: var(--holiday); border-color: var(--holiday); color: #fff; }
+.al-more { font-size: 13px; color: var(--ink-3); padding: 0 6px 2px 34px; }
+/* S odpočty v menu se položky menu trochu zmenší, ať se vše vejde */
+body.has-alerts .nav-item { min-height: 44px; }
+
 /* Přehrávač v menu */
 .mini-player { margin-top: 6px; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: var(--r-sm); background: var(--accent-soft); }
 .mini-player .np { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -289,6 +305,24 @@ img { display: block; max-width: 100%; }
 .reminder-dialog .title { font-size: 36px; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .reminder-dialog .when { font-size: 22px; font-weight: 650; color: var(--ink-2); }
 .reminder-dialog .note { font-size: 19px; color: var(--ink-2); }
+
+/* ================================================================ BUDÍK (zvoní, dokud se neodklikne) */
+.alarm-overlay { z-index: 145; background: rgba(10, 20, 14, 0.5); }
+.alarm-dialog { max-width: 640px; align-items: center; text-align: center; padding: 32px 36px 28px; }
+.alarm-bell { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent);
+  animation: alarm-shake 0.6s ease-in-out infinite; }
+.alarm-bell .icon { width: 56px; height: 56px; }
+.alarm-dialog .kicker { font-size: 16px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.06em; }
+.alarm-dialog .title { font-size: 40px; font-weight: 750; line-height: 1.12; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.alarm-time { font-size: 22px; font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.alarm-dialog .actions { justify-content: center; width: 100%; }
+.alarm-dialog .actions .btn { min-height: 72px; min-width: 200px; font-size: 22px; }
+@keyframes alarm-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+.timer-dialog { max-width: 640px; }
+.timer-dialog .title { font-size: 26px; font-weight: 700; }
+.timer-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.timer-presets .btn { min-height: 72px; font-size: 21px; }
+.clock-card .timer-btn { margin-top: auto; align-self: flex-start; min-height: 48px; }
 
 /* ================================================================ POČASÍ */
 .weather-screen { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--gap); flex: 1; min-height: 0; }

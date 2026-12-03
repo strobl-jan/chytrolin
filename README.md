@@ -54,6 +54,12 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - **Domovská obrazovka**: místo dlaždice „Přidat“ jsou Zprávy; přidání události je v Kalendáři (tlačítko nahoře).
 - **Fotky** na domovské obrazovce jsou v kartě s hodinami (bez textu přes fotku); ťuknutím se spustí prezentace.
 - Připomínky běží bez cronu (tablet se ptá serveru každých 30 s).
+- **Upozornění a minutka** („upozorni mě za 10 minut“, „za 4 hodiny“, „ve 20:00 na léky“): Chytrolín je nastaví hned, bez Ano/Ne
+  (na rozdíl od kalendáře). Může jich běžet víc, v levém menu je vidět odpočet a jde je zrušit. V čas zvoní budík přes celou
+  obrazovku, dokud se neodklikne („Vypnout“ / „Za 5 minut“, nebo hlasem „vypni“, „stop“). Na domovské obrazovce je tlačítko Minutka.
+  Uložené jsou na serveru, takže přežijí restart tabletu; zmeškané (tablet byl vypnutý) zazvoní po zapnutí, nejvýš 12 h zpětně.
+- **Citlivost oslovení** (admin → Nastavení): potlačení šumu prohlížečem je ve výchozím stavu vypnuté – v testu se simulovanou
+  vzdáleností (útlum, ozvěna, šum; syntetický hlas) zlepšilo zachycení z dálky. Dále jistota, zesílení mikrofonu a „stačí část oslovení“.
 - **Naše videa** (Videa → nahoře): vlastní videa ze složky na Google Disku (service account) nebo z OneDrivu (rclone,
   bez registrace aplikace u Microsoftu). Server je stáhne a ffmpegem převede
   na MP4 H.264 720p + AAC stereo (MKV, AC3/DTS dabing ani HEVC WebView spolehlivě neumí; česká zvuková stopa má přednost).
