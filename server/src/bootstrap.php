@@ -40,7 +40,7 @@ require_once __DIR__ . '/gemini.php';
 require_once __DIR__ . '/assistant.php';
 require_once __DIR__ . '/news.php';
 require_once __DIR__ . '/search.php';
-require_once __DIR__ . '/drive.php';
+require_once __DIR__ . '/rclone.php';
 require_once __DIR__ . '/photos.php';
 require_once __DIR__ . '/radar.php';
 require_once __DIR__ . '/media.php';

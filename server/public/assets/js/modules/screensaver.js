@@ -64,7 +64,7 @@ function showPhoto() {
     activeLayer = 1 - activeLayer;
     setChildren(captionEl,
       p.is_new ? h('div', { class: 'new', text: `Nová fotka od ${p.uploader || 'rodiny'}` }) : null,
-      !p.is_new && p.uploader ? h('div', { text: `Fotka: ${p.uploader}` }) : null,
+      !p.is_new && p.uploader ? h('div', { text: `Od ${p.uploader}` }) : null,
       nameText ? h('div', { text: nameText }) : null,
     );
   };

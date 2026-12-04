@@ -1,5 +1,5 @@
 <?php
-/** Admin: rodinné fotky z Disku – přehled, skrytí, ruční synchronizace. */
+/** Admin: rodinné fotky z OneDrivu – přehled, skrytí, ruční synchronizace. */
 declare(strict_types=1);
 require __DIR__ . '/../../src/bootstrap.php';
 $admin = require_admin();
@@ -13,7 +13,9 @@ if (request_method() === 'POST') {
         set_time_limit(300);
         try {
             $s = photos_sync();
-            flash('ok', sprintf('Hotovo: nové %d, smazané na Disku %d, přeskočené %d, chyby %d.', $s['new'], $s['deleted'], $s['skipped'], count($s['errors'])));
+            flash($s['errors'] ? 'error' : 'ok', sprintf('Hotovo: nové %d, smazané na OneDrivu %d, přeskočené %d, chyby %d%s.', $s['new'], $s['deleted'], $s['skipped'], count($s['errors']),
+                $s['remaining'] ? sprintf(', zbývá %d – dokončí cron', $s['remaining']) : '')
+                . ($s['errors'] ? ' První chyba: ' . $s['errors'][0] : ''));
         } catch (Throwable $e) {
             flash('error', 'Synchronizace selhala: ' . $e->getMessage());
         }
@@ -21,17 +23,18 @@ if (request_method() === 'POST') {
     redirect('/admin/photos.php');
 }
 
-$status = @json_decode((string) @file_get_contents(storage_path('cache/drive_sync_status.json')), true);
-$photos = db_all('SELECT * FROM photos ORDER BY drive_created DESC LIMIT 300');
+$status = @json_decode((string) @file_get_contents(storage_path('cache/photos_sync_status.json')), true);
+$photos = db_all('SELECT * FROM photos ORDER BY added_at DESC LIMIT 300');
 $counts = db_one('SELECT SUM(hidden = 0 AND deleted_at IS NULL AND file IS NOT NULL) AS visible, SUM(skipped IS NOT NULL) AS skipped FROM photos');
 admin_header('Fotky', $admin);
 ?>
 <h1>Rodinné fotky</h1>
 <div class="card">
-  <?php if (!config('DRIVE_FOLDER_ID')): ?>
-    <span class="badge warn">Google Disk není nastavený</span> – fotky zatím nemají zdroj (DRIVE_FOLDER_ID v config.php).<br>
+  <?php if (photos_remote() === ''): ?>
+    <span class="badge warn">OneDrive pro fotky není nastavený</span> – <code>RCLONE_PHOTOS_REMOTE</code> v config.php (návod docs/DEPLOY.md krok 7).<br>
   <?php else: ?>
-  Zdroj: sdílená složka na Google Disku (<code><?= e(config('DRIVE_FOLDER_ID')) ?></code>), synchronizace každých 15 minut.<br>
+  Zdroj: <code><?= e(photos_remote()) ?></code> přes rclone<?= ($p = rclone_problem()) ? ' <span class="badge err">' . e($p) . '</span>' : '' ?>, synchronizace každých 15 minut.
+  Podsložka = od koho fotka je (pojmenujte ji ve 2. pádě, např. „Jany“ → „Nová fotka od Jany“).<br>
   <?php endif; ?>
   <?php if ($status): ?>
     Poslední synchronizace <?= e(date('j. n. G:i', (int) $status['at'])) ?>:
@@ -49,8 +52,8 @@ admin_header('Fotky', $admin);
   <?php foreach ($photos as $p): ?>
   <div class="photo-cell<?= $p['hidden'] || $p['deleted_at'] ? ' off' : '' ?>">
     <?php if ($p['file']): ?><img src="/api/photo.php?id=<?= (int) $p['id'] ?>&size=thumb" alt="" loading="lazy"><?php else: ?><div class="ph-skip"><?= e($p['skipped'] ?? '—') ?></div><?php endif; ?>
-    <div class="ph-meta"><?= e($p['uploader'] ?? '?') ?> · <?= e(format_dt($p['drive_created'])) ?>
-      <?= $p['deleted_at'] ? '<br><span class="badge err">smazáno na Disku</span>' : '' ?></div>
+    <div class="ph-meta"><?= e($p['uploader'] ?? '?') ?> · <?= e(format_dt($p['added_at'])) ?>
+      <?= $p['deleted_at'] ? '<br><span class="badge err">smazáno na OneDrivu</span>' : '' ?></div>
     <?php if ($p['file'] && !$p['deleted_at']): ?>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="toggle"><input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
       <button class="btn small <?= $p['hidden'] ? '' : 'secondary' ?>" type="submit"><?= $p['hidden'] ? 'Zobrazit' : 'Skrýt' ?></button></form>

@@ -92,12 +92,12 @@ CREATE TABLE `namedays` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci;
 CREATE TABLE `photos` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `drive_id` varchar(128) NOT NULL,
+  `source_id` varchar(190) NOT NULL,
   `name` varchar(255) NOT NULL,
   `uploader` varchar(150) DEFAULT NULL,
-  `drive_created` datetime DEFAULT NULL,
+  `added_at` datetime DEFAULT NULL,
   `taken_at` datetime DEFAULT NULL,
-  `md5` char(32) DEFAULT NULL,
+  `source_rev` varchar(64) DEFAULT NULL,
   `file` varchar(100) DEFAULT NULL,
   `width` smallint(5) unsigned DEFAULT NULL,
   `height` smallint(5) unsigned DEFAULT NULL,
@@ -106,8 +106,8 @@ CREATE TABLE `photos` (
   `skipped` varchar(255) DEFAULT NULL,
   `synced_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `drive_id` (`drive_id`),
-  KEY `idx_photos_visible` (`hidden`,`deleted_at`,`drive_created`)
+  UNIQUE KEY `uq_photos_source` (`source_id`),
+  KEY `idx_photos_visible` (`hidden`,`deleted_at`,`added_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_czech_ci;
 CREATE TABLE `recipe_categories` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

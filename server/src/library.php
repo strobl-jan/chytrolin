@@ -1,7 +1,7 @@
 <?php
 /**
- * Naše videa: vlastní videa z Google Disku (složka DRIVE_VIDEO_FOLDER_ID), z OneDrivu přes rclone
- * (RCLONE_VIDEO_REMOTE) nebo nahraná přímo na server do storage/video-inbox. Cron je stáhne a ffmpegem
+ * Naše videa: vlastní videa z OneDrivu přes rclone (RCLONE_VIDEO_REMOTE) nebo nahraná přímo na server
+ * do storage/video-inbox. Cron je stáhne a ffmpegem
  * převede na MP4 (H.264 + AAC stereo), které tablet (Android WebView) přehraje vždy – MKV, AC3/DTS zvuk
  * ani HEVC spolehlivě nepřehraje. Tablet video dostává jen z našeho serveru (po kouscích přes HTTP Range),
  * nikdy přímo z cloudu.
@@ -187,47 +187,8 @@ function library_delete_files(array $row): void
     }
 }
 
-/**
- * rclone (https://rclone.org) – zdroj videí z OneDrivu nebo jiného úložiště, které rclone umí.
- * RCLONE_VIDEO_REMOTE = např. 'onedrive:maminka/videa', RCLONE_CONFIG = soubor s přihlášením (mimo git a public/).
- */
-function rclone_remote(): string { return trim((string) config('RCLONE_VIDEO_REMOTE', '')); }
-
-function rclone_cmd(string $args): string
-{
-    $conf = (string) config('RCLONE_CONFIG', '');
-    return escapeshellarg((string) config('RCLONE_BIN', 'rclone'))
-        . ($conf !== '' ? ' --config ' . escapeshellarg($conf) : '')
-        . ' --contimeout 30s --low-level-retries 3 ' . $args;
-}
-
-/** Cesta k souboru na vzdáleném úložišti („onedrive:maminka/videa“ + „díl.mkv“). */
-function rclone_path(string $rel): string
-{
-    $remote = rclone_remote();
-    return str_ends_with($remote, ':') || str_ends_with($remote, '/') ? $remote . $rel : $remote . '/' . $rel;
-}
-
-/** Videa ve vzdálené složce (i v podsložkách). */
-function rclone_list_videos(): array
-{
-    [$code, $json] = library_exec(rclone_cmd('lsjson -R --files-only --no-mimetype ' . escapeshellarg(rclone_remote())), false);
-    $items = json_decode($json, true);
-    if ($code !== 0 || !is_array($items)) {
-        throw new RuntimeException('rclone nevypsal složku ' . rclone_remote() . ' (zkontrolujte RCLONE_CONFIG a přihlášení: rclone lsd).');
-    }
-    return array_values(array_filter($items, static fn ($i) =>
-        in_array(strtolower(pathinfo((string) ($i['Name'] ?? ''), PATHINFO_EXTENSION)), LIBRARY_EXTENSIONS, true)));
-}
-
-function rclone_download(string $rel, string $dest): void
-{
-    [$code, $out] = library_exec(rclone_cmd('copyto --retries 2 ' . escapeshellarg(rclone_path($rel)) . ' ' . escapeshellarg($dest)));
-    if ($code !== 0 || !is_file($dest)) {
-        @unlink($dest);
-        throw new RuntimeException('Stažení přes rclone selhalo: ' . mb_substr($out, -300));
-    }
-}
+/** Složka s videi na OneDrivu přes rclone, např. 'onedrive:maminka/videa'. */
+function library_remote(): string { return rclone_remote_for('RCLONE_VIDEO_REMOTE'); }
 
 /** Videa, která už ve zdroji nejsou, smaže i u nás. */
 function library_remove_missing(string $source, array $seen, callable $log, string $where): int
@@ -259,7 +220,7 @@ function library_upsert(string $source, string $sourceId, string $rev, string $n
 }
 
 /**
- * Synchronizace: najde nová videa (Disk, OneDrive, inbox), převede čekající. Běží z cronu (může trvat dlouho)
+ * Synchronizace: najde nová videa (OneDrive, inbox), převede čekající. Běží z cronu (může trvat dlouho)
  * nebo z adminu jen jako kontrola seznamu ($convert = false).
  * $log = funkce pro průběžný výpis (cron).
  */
@@ -278,25 +239,10 @@ function library_sync(bool $convert = true, ?callable $log = null): array
         }
     };
 
-    // 1) Google Disk
-    $folder = trim((string) config('DRIVE_VIDEO_FOLDER_ID', ''));
-    if ($folder !== '') {
-        $source('Google Disk', static function () use ($folder, &$sum, $log): void {
-            $files = drive_list($folder, "mimeType contains 'video/'", 'id,name,mimeType,md5Checksum,size,modifiedTime');
-            $seen = [];
-            foreach ($files as $f) {
-                $seen[$f['id']] = true;
-                library_upsert('drive', $f['id'], (string) ($f['md5Checksum'] ?? $f['modifiedTime'] ?? ''), $f['name'], isset($f['size']) ? (int) $f['size'] : null);
-            }
-            $sum['found'] += count($files);
-            $sum['removed'] += library_remove_missing('drive', $seen, $log, 'na Disku');
-        });
-    }
-
-    // 1b) OneDrive (nebo jiné úložiště) přes rclone
-    if (rclone_remote() !== '') {
+    // 1) OneDrive (nebo jiné úložiště) přes rclone
+    if (library_remote() !== '') {
         $source('OneDrive', static function () use (&$sum, $log): void {
-            $files = rclone_list_videos();
+            $files = rclone_list(library_remote(), LIBRARY_EXTENSIONS);
             $seen = [];
             foreach ($files as $f) {
                 $path = (string) $f['Path'];
@@ -305,7 +251,7 @@ function library_sync(bool $convert = true, ?callable $log = null): array
                     continue;
                 }
                 $seen[$path] = true;
-                library_upsert('rclone', $path, ($f['Size'] ?? '') . '-' . ($f['ModTime'] ?? ''), (string) $f['Name'], isset($f['Size']) ? (int) $f['Size'] : null);
+                library_upsert('rclone', $path, rclone_rev($f), (string) $f['Name'], isset($f['Size']) ? (int) $f['Size'] : null);
             }
             $sum['found'] += count($seen);
             $sum['removed'] += library_remove_missing('rclone', $seen, $log, 'na OneDrivu');
@@ -346,9 +292,9 @@ function library_sync(bool $convert = true, ?callable $log = null): array
             if ($free !== false && $free < $need) {
                 throw new RuntimeException(sprintf('Málo místa na disku serveru (volno %.1f GB, potřeba asi %.1f GB).', $free / 1e9, $need / 1e9));
             }
-            if ($r['source'] === 'drive' || $r['source'] === 'rclone') {
+            if ($r['source'] === 'rclone') {
                 $tmpSrc = library_dir('tmp/' . $r['id'] . '.src');
-                $r['source'] === 'drive' ? drive_download($r['source_id'], $tmpSrc, 0) : rclone_download($r['source_id'], $tmpSrc);
+                rclone_download(library_remote(), $r['source_id'], $tmpSrc);
                 $src = $tmpSrc;
             } else {
                 $src = $inbox . '/' . basename($r['source_id']);

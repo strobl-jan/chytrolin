@@ -13,7 +13,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 1. **Základ** – hotovo: kalendář s připomínkami, počasí, svátky (zákon 245/2000 Sb.), jmeniny (366 dní), recepty, admin, offline režim.
 2. **Android obal** – hotovo: kiosk (lock task), start po zapnutí, mikrofon bez dotazu, heartbeat, tichá aktualizace APK. Sestaveno, lint bez chyb.
 3. **Chytrolín** – hotovo: oslovení offline (Vosk), dotazy přes Gemini s nástroji, potvrzování Ano/Ne (i hlasem), diktování receptu, recept z fotky, vařicí režim hlasem.
-4. **Fotky, zprávy, hledání** – hotovo: synchronizace z Google Disku, dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
+4. **Fotky, zprávy, hledání** – hotovo: synchronizace z OneDrivu (rclone), dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
 5. **Nouze (ntfy)** – čeká na rozhodnutí.
 
 **Verze 3 (12/2026)** – nový vzhled a „mini televize“:
@@ -31,7 +31,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - **RSS**: `https://ct24.ceskatelevize.cz/rss`, `https://www.irozhlas.cz/rss/irozhlas`.
 - **Vosk**: `vosk-browser` 0.0.8 (Apache-2.0), model `vosk-model-small-cs-0.4-rhasspy` (MIT, 44 MB).
 - **Gemini**: Interactions API v1 (`generateContent` je už „legacy“), model `gemini-3.8-flash` (free tier, audio + obrázky, function calling).
-- **Google Drive**: service account, JWT RS256 přes `openssl_sign`, `files.list` + `alt=media`.
+- **OneDrive**: přes rclone (`lsjson -R`, `copyto`), výchozí přihlašovací aplikace rclone, oprávnění jen ke čtení. Google Disk byl v 12/2026 odstraněn (problémy se service accountem).
 - **SearXNG**: `/search?format=json` (formát nutno povolit v settings.yml).
 - **Android**: AGP 9.5.3, Gradle 9.9.3, compileSdk 36, targetSdk 35, minSdk 30.
 
@@ -60,21 +60,21 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
   Uložené jsou na serveru, takže přežijí restart tabletu; zmeškané (tablet byl vypnutý) zazvoní po zapnutí, nejvýš 12 h zpětně.
 - **Citlivost oslovení** (admin → Nastavení): potlačení šumu prohlížečem je ve výchozím stavu vypnuté – v testu se simulovanou
   vzdáleností (útlum, ozvěna, šum; syntetický hlas) zlepšilo zachycení z dálky. Dále jistota, zesílení mikrofonu a „stačí část oslovení“.
-- **Naše videa** (Videa → nahoře): vlastní videa ze složky na Google Disku (service account) nebo z OneDrivu (rclone,
+- **Naše videa** (Videa → nahoře): vlastní videa ze složky na OneDrivu (rclone,
   bez registrace aplikace u Microsoftu). Server je stáhne a ffmpegem převede
   na MP4 H.264 720p + AAC stereo (MKV, AC3/DTS dabing ani HEVC WebView spolehlivě neumí; česká zvuková stopa má přednost).
   Tablet je dostává jen z našeho serveru po 8MB kusech (HTTP Range), pamatuje si, kde máma skončila, „Velký obraz“ přes celý displej.
-  Chytrolín na „pusť To je vražda“ pustí rozkoukaný nebo první neviděný díl. Alternativa bez Disku: soubor do `storage/video-inbox/`.
+  Chytrolín na „pusť To je vražda“ pustí rozkoukaný nebo první neviděný díl. Alternativa bez cloudu: soubor do `storage/video-inbox/`.
 
 ## Co musí dodat / udělat Jan
 - [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.
-- [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `DRIVE_*`, `SEARXNG_URL`.
-- [ ] Google Cloud projekt + service account + nasdílená složka (DEPLOY krok 7).
+- [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `RCLONE_*`, `SEARXNG_URL`.
+- [ ] rclone + přihlášení k OneDrivu, složky `maminka/fotky` a `maminka/videa` (DEPLOY krok 7).
 - [ ] Docker + SearXNG (DEPLOY krok 8), cron (krok 9).
-- [ ] Naše videa: `sudo apt install ffmpeg`, zdroj OneDrive (rclone, `RCLONE_VIDEO_REMOTE`) nebo Google Disk (`DRIVE_VIDEO_FOLDER_ID`), cron `video_sync.php` (DEPLOY krok 7b).
+- [ ] Naše videa: `sudo apt install ffmpeg`, cron `video_sync.php` (DEPLOY krok 7b).
 - [ ] Podpisový keystore pro APK (TABLET_SETUP krok 1) – uschovat, nikdy necommitovat.
 - [ ] Android SDK na dev serveru, `android/chytrolin.properties`, `android/build-release.sh`.
 - [ ] Tablet: tovární reset, **bez Google účtu**, device owner, spárování, český hlas (TABLET_SETUP).
-- [ ] Data: narozeniny do kalendáře, recepty (ručně / z fotky / diktováním), fotky na Disk.
+- [ ] Data: narozeniny do kalendáře, recepty (ručně / z fotky / diktováním), fotky na OneDrive.
 - [ ] U mámy: doladit oslovení na `/wake-test.html` (10 dotazů z 3 m, falešné aktivace z TV).
 - [ ] Rozhodnout fázi 5 (nouze přes ntfy) a 4 sporné dny jmenin (6. 1., 28. 10., 2. 11., 7. 12.).

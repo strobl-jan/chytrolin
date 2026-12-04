@@ -14,7 +14,7 @@ Tablet (APK obal: WebView + kiosk)  ──HTTPS──►  VPS (PHP + MariaDB)
    └ Vosk WASM: lokální detekce oslovení            ├─ Gemini API (free tier)
    └ speechSynthesis cs-CZ: hlas                    ├─ SearXNG (self-hosted, localhost)
                                                     ├─ Open-Meteo, RSS
-                                                    └─ Google Drive (service account)
+                                                    └─ OneDrive (rclone, jen čtení)
 ```
 Celá aplikace je web na VPS. APK se mění jen výjimečně.
 
@@ -27,8 +27,8 @@ server/
     api/             # JSON endpointy
     assets/css, assets/js, assets/icons, assets/vosk/
     wake-test.html   # ladění oslovení
-  src/               # knihovny (db, auth, gemini, searx, drive, weather, news, namedays…)
-  cron/              # drive_sync, weather, news, reminders
+  src/               # knihovny (db, auth, gemini, searx, rclone, weather, news, namedays…)
+  cron/              # photos_sync, video_sync, weather, news, reminders
   sql/               # schema.sql + migrations/NNN_*.sql
   storage/           # fotky, cache, logy (mimo git)
   config.example.php
@@ -67,13 +67,12 @@ Titulky z RSS (ČT24, iROZHLAS – **URL ověř**). Cache 15 min. Seznam titulk�
 Chytrolín je umí přečíst. Bez odkazů ven (nikam se nenaviguje).
 
 ### Fotky
-Zdroj: Janova složka na Google Disku sdílená s rodinou.
-Cron `drive_sync.php` každých 15 min:
-- auth přes service account: JWT RS256 podepsaný `openssl_sign`, scope `drive.readonly`, čisté curl,
-- seznam souborů ve složce (`mimeType contains 'image/'`, bez koše),
-- stáhnout nové, otočit podle EXIF, zmenšit na max 1280×800 + náhled, HEIC → JPG (Imagick s libheif – ověř dostupnost na VPS, jinak HEIC přeskočit a zalogovat),
-- uložit jméno nahrávajícího (`lastModifyingUser.displayName`),
-- soubory smazané na Disku skrýt.
+Zdroj: Janova složka na OneDrivu (změna 12/2026 – Google Disk se service accountem dělal problémy, odstraněn).
+Cron `photos_sync.php` každých 15 min:
+- rclone (`lsjson -R`, `copyto`), přihlášení výchozí aplikací rclone s oprávněním jen ke čtení, `rclone.conf` mimo git a web,
+- stáhnout nové, otočit podle EXIF, zmenšit na max 1280×800 + náhled, HEIC → JPG (Imagick s libheif, jinak přeskočit a zalogovat),
+- od koho fotka je = název podsložky (2. pád, „Nová fotka od Jany“),
+- soubory smazané na OneDrivu skrýt.
 Tablet: dlaždice s prolínáním + spořič obrazovky. U nové fotky popisek „Nová fotka od …“ (24 h).
 Videa v1 ignorovat.
 
@@ -144,10 +143,9 @@ noční režim, město), tlačítka **Obnovit tablet** a **Aktualizovat APK**.
    restartu naběhne aplikace, nedá se z ní odejít, APK update projde bez dotazu.
 3. **Chytrolín:** `wake-test.html`, detekce oslovení, nahrávání, Gemini + nástroje, TTS, potvrzování,
    diktování receptu. *Hotovo:* 10 dotazů po sobě z 3 m vzdálenosti funguje, falešné aktivace z TV jen výjimečně.
-4. **Fotky + zprávy + hledání:** Drive sync, spořič, RSS, SearXNG. *Hotovo:* fotka nahraná z mobilu je do 15 min na tabletu.
+4. **Fotky + zprávy + hledání:** sync fotek (OneDrive), spořič, RSS, SearXNG. *Hotovo:* fotka nahraná z mobilu je do 15 min na tabletu.
 5. **Volitelné – nouze:** „Chytrolíne, pomoc“ → notifikace rodině přes self-hosted **ntfy** + e-mail.
    **Čeká na Janovo rozhodnutí.** Pouze doplněk, ne náhrada nouzového tlačítka / mobilu.
 
 ## 11. Co dodá Jan
-Subdoména + SSL, DB, Gemini API klíč (AI Studio), Google Cloud projekt + service account + sdílená
-složka, Docker pro SearXNG, Android SDK na dev serveru (bez GUI), tablet, seznam narozenin, recepty, fotky.
+Subdoména + SSL, DB, Gemini API klíč (AI Studio), OneDrive se složkou pro fotky a videa (rclone), Docker pro SearXNG, Android SDK na dev serveru (bez GUI), tablet, seznam narozenin, recepty, fotky.

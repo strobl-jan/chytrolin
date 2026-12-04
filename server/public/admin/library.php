@@ -61,15 +61,10 @@ admin_header('Naše videa', $admin);
 ?>
 <h1>Naše videa</h1>
 <div class="card">
-  <?php if (config('DRIVE_VIDEO_FOLDER_ID')): ?>
-    Zdroj: složka na Google Disku (<code><?= e(config('DRIVE_VIDEO_FOLDER_ID')) ?></code>) přes service account<?= is_readable((string) config('DRIVE_KEY_FILE', '')) ? '' : ' <span class="badge err">chybí klíč DRIVE_KEY_FILE</span>' ?>.
-  <?php endif; ?>
-  <?php if (rclone_remote() !== ''): ?>
-    Zdroj: <code><?= e(rclone_remote()) ?></code> přes rclone
-    <?= is_readable((string) config('RCLONE_CONFIG', '')) ? '' : ' <span class="badge err">nejde přečíst RCLONE_CONFIG</span>' ?>.
-  <?php endif; ?>
-  <?php if (!config('DRIVE_VIDEO_FOLDER_ID') && rclone_remote() === ''): ?>
-    <span class="badge warn">Cloud pro videa není nastavený</span> (<code>RCLONE_VIDEO_REMOTE</code> nebo <code>DRIVE_VIDEO_FOLDER_ID</code> v config.php).
+  <?php if (library_remote() !== ''): ?>
+    Zdroj: <code><?= e(library_remote()) ?></code> přes rclone<?= ($p = rclone_problem()) ? ' <span class="badge err">' . e($p) . '</span>' : '' ?>.
+  <?php else: ?>
+    <span class="badge warn">OneDrive pro videa není nastavený</span> (<code>RCLONE_VIDEO_REMOTE</code> v config.php).
   <?php endif; ?>
   Videa jde nahrát i rovnou na server do <code><?= e(library_inbox_dir()) ?></code> (scp/SFTP); po převodu se originál ze schránky smaže.<br>
   ffmpeg: <?= library_tools_ok() ? '<span class="badge">OK</span>' : '<span class="badge err">chybí – sudo apt install ffmpeg</span>' ?>
@@ -89,7 +84,7 @@ admin_header('Naše videa', $admin);
   <?php foreach ($rows as $r): $fid = 'lib' . (int) $r['id']; [$cls, $label] = $labels[$r['status']] ?? ['warn', $r['status']]; ?>
   <tr>
     <td><input form="<?= $fid ?>" type="text" name="title" value="<?= e($r['title']) ?>" maxlength="200" required style="min-width:20em"></td>
-    <td class="muted"><?= e($r['source_name']) ?><br><?= ['drive' => 'Google Disk', 'rclone' => 'OneDrive'][$r['source']] ?? 'server' ?>
+    <td class="muted"><?= e($r['source_name']) ?><br><?= $r['source'] === 'rclone' ? 'OneDrive' : 'server' ?>
       <?= $r['source_size'] ? ' · ' . e($size((int) $r['source_size'])) : '' ?></td>
     <td><span class="badge <?= $cls ?>"><?= e($label) ?></span>
       <?= $r['error'] ? '<br><small>' . e($r['error']) . '</small>' : '' ?>

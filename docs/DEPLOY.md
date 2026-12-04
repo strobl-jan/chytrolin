@@ -32,7 +32,7 @@ cp server/config.example.php server/config.php
 chmod 640 server/config.php
 nano server/config.php
 ```
-Vyplňte: `DB_PASS`, `BASE_URL` (https://…), `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `DRIVE_FOLDER_ID`, `DRIVE_KEY_FILE`.
+Vyplňte: `DB_PASS`, `BASE_URL` (https://…), `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `RCLONE_*` (krok 7).
 `config.php` je v `.gitignore` – nikdy ho necommitujte.
 
 ## 4. Storage a práva
@@ -54,39 +54,44 @@ php server/bin/create_admin.php jan       # heslo min. 10 znaků
 3. Free tier: Google může data použít ke zlepšení služeb – máma o tom ví. Log dotazů v adminu, maže se po 30 dnech.
 Bez klíče aplikace normálně běží, asistent jen řekne „Asistent zatím není nastavený“.
 
-## 7. Google Disk (fotky)
-1. https://console.cloud.google.com → nový projekt „Chytrolin“ → **APIs & Services → Enable APIs** → *Google Drive API*.
-2. **IAM & Admin → Service Accounts → Create** (bez rolí) → **Keys → Add key → JSON**. Stáhne se soubor s klíčem.
-3. Klíč uložte mimo web: `sudo mkdir -p /etc/chytrolin && sudo mv klic.json /etc/chytrolin/drive-service-account.json`
-   a `sudo chown root:www-data … && sudo chmod 640 …`. Cestu dejte do `DRIVE_KEY_FILE`.
-4. Ve sdílené rodinné složce na Disku → **Sdílet** → e-mail service accountu (`…@….iam.gserviceaccount.com`) jako *Čtenář*.
-5. ID složky z adresy `https://drive.google.com/drive/folders/<ID>` → `DRIVE_FOLDER_ID`.
-6. Test: `php server/cron/drive_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
+## 7. OneDrive (rodinné fotky a Naše videa)
+Server čte z OneDrivu přes [rclone](https://rclone.org/onedrive/) jen ke čtení. rclone má pro OneDrive vlastní
+přihlašovací aplikaci, takže není potřeba nic registrovat u Microsoftu ani zadávat platební kartu.
+Ve OneDrivu si založte složky, např. `maminka/fotky` (podsložka = od koho fotka je, pojmenovaná ve 2. pádě:
+`maminka/fotky/Jany/…` → na tabletu „Nová fotka od Jany“) a `maminka/videa` (i s podsložkami, např. pro seriál).
 
-## 7b. Naše videa (vlastní videa z Google Disku nebo OneDrivu)
-Tablet přehrává jen videa z našeho serveru. Cron je stáhne z Disku a převede na MP4 (H.264 + AAC stereo),
-protože MKV, dabing v AC3/DTS ani HEVC Android WebView spolehlivě nepřehraje. Převod jednoho 45min dílu trvá podle
-CPU zhruba 10–45 minut (běží s nízkou prioritou), převedený díl má typicky 0,4–1 GB.
-1. `sudo apt install ffmpeg`
-2. **Varianta Google Disk:** stejný service account jako u fotek (krok 7) – složku s videi mu nasdílejte jako *Čtenář*.
-3. ID složky (`https://drive.google.com/drive/folders/<ID>`) → `DRIVE_VIDEO_FOLDER_ID` v `config.php`.
-4. Cron `video_sync.php` (níže). Ručně s výpisem: `sudo -u www-data php server/cron/video_sync.php -v`
-5. Stav, přejmenování dílů a smazání: admin → **Naše videa**.
-
-**Varianta OneDrive (bez Google Cloudu a bez platební karty)** – přes [rclone](https://rclone.org/onedrive/), který má
-pro OneDrive vlastní přihlašovací aplikaci (vlastní registrace u Microsoftu by chtěla Azure účet s kartou):
 1. Na VPS aktuální rclone (balík v apt bývá starý): `sudo -v ; curl https://rclone.org/install.sh | sudo bash`
-2. Na svém počítači s prohlížečem (rclone pro Windows/Mac z rclone.org) spusťte `rclone config`:
-   `n` (nový) → název `onedrive` → typ `onedrive` → client_id a client_secret prázdné →
-   *Edit advanced config?* `y` → u `access_scopes` zvolte **Read only access** (`Files.Read Files.Read.All Sites.Read.All offline_access`),
-   ostatní Enter → přihlášení v prohlížeči → `OneDrive Personal or Business` → vyberte svůj disk → potvrďte.
-3. Sekci `[onedrive]` ze souboru, který ukáže `rclone config file`, zkopírujte na VPS:
-   `sudo mkdir -p /etc/chytrolin/rclone && sudo nano /etc/chytrolin/rclone/rclone.conf`
-   `sudo chown -R www-data: /etc/chytrolin/rclone && sudo chmod 700 /etc/chytrolin/rclone && sudo chmod 600 /etc/chytrolin/rclone/rclone.conf`
-   (složka musí být zapisovatelná pro www-data – rclone do ní ukládá obnovený token). Soubor je tajný, nikdy do gitu.
-4. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:maminka/videa`
-5. `config.php`: `'RCLONE_VIDEO_REMOTE' => 'onedrive:maminka/videa'`, `'RCLONE_CONFIG' => '/etc/chytrolin/rclone/rclone.conf'`.
-   Prohledávají se i podsložky. Přihlášení se při každém běhu cronu obnoví; nepoužité vyprší zhruba po 90 dnech (pak znovu krok 2–3).
+2. Složka pro přihlášení – tajná, mimo git i web, zapisovatelná pro www-data (rclone do ní ukládá obnovený token):
+   `sudo mkdir -p /etc/chytrolin/rclone && sudo chown www-data: /etc/chytrolin/rclone && sudo chmod 700 /etc/chytrolin/rclone`
+3. Na VPS spusťte průvodce jako www-data: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf config`
+   - `n` (nový remote) → název `onedrive` → typ `onedrive` → `client_id` a `client_secret` prázdné (Enter) → region `global`
+   - *Edit advanced config?* `y` → u `access_scopes` zvolte **Read only access** (`Files.Read Files.Read.All Sites.Read.All offline_access`),
+     ostatní volby Enter
+   - *Use web browser to automatically authenticate?* `n` – rclone vypíše příkaz `rclone authorize "onedrive" …`
+4. Na svém počítači s prohlížečem (rclone pro Windows/Mac z https://rclone.org/downloads/ – stačí rozbalit) spusťte
+   **přesně ten vypsaný příkaz**, přihlaste se do Microsoftu a povolte přístup. Vypsaný token (blok mezi `--->` a `<---`)
+   vložte zpět na VPS do `config_token>`.
+5. Dál na VPS: `OneDrive Personal or Business` → vyberte svůj disk → potvrďte `y` → `q`.
+6. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:maminka`
+7. `config.php`:
+   ```php
+   'RCLONE_PHOTOS_REMOTE' => 'onedrive:maminka/fotky',
+   'RCLONE_VIDEO_REMOTE'  => 'onedrive:maminka/videa',
+   'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
+   ```
+8. Fotky: `sudo -u www-data php server/cron/photos_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
+   Velká složka se načítá po 200 fotkách na běh (dožene to cron). Fotky z prvního načtení se neukazují jako „nové“.
+
+Přihlášení se při každém běhu cronu samo obnoví; kdyby se nepoužilo déle než ~90 dní, vyprší – pak znovu kroky 3–5
+(u existujícího remote `e` = upravit). Soubor `rclone.conf` je tajný (přístup k OneDrivu) – nikdy do gitu.
+
+## 7b. Naše videa
+Tablet přehrává jen videa z našeho serveru. Cron je stáhne z OneDrivu (`RCLONE_VIDEO_REMOTE`, krok 7) a převede na MP4
+(H.264 + AAC stereo), protože MKV, dabing v AC3/DTS ani HEVC Android WebView spolehlivě nepřehraje. Převod jednoho
+45min dílu trvá podle CPU zhruba 10–45 minut (běží s nízkou prioritou), převedený díl má typicky 0,4–1 GB.
+1. `sudo apt install ffmpeg`
+2. Cron `video_sync.php` (krok 9). Ručně s výpisem: `sudo -u www-data php server/cron/video_sync.php -v`
+3. Stav, přejmenování dílů a smazání: admin → **Naše videa**.
 
 Bez cloudu jde video nahrát rovnou na server do `server/storage/video-inbox/` (scp/SFTP, vlastník www-data);
 cron ho převede a originál ze schránky smaže. Smazání videa v cloudu ho smaže i z tabletu.
@@ -105,7 +110,7 @@ Port je vázaný jen na `127.0.0.1` – zvenku není dostupný. `SEARXNG_URL` = 
 # crontab -e (uživatel PHP, např. www-data)
 0,15,30,45 * * * * php /var/www/chytrolin/server/cron/weather.php    >/dev/null 2>&1
 5,20,35,50 * * * * php /var/www/chytrolin/server/cron/news.php       >/dev/null 2>&1
-2,17,32,47 * * * * php /var/www/chytrolin/server/cron/drive_sync.php >/dev/null 2>&1
+2,17,32,47 * * * * php /var/www/chytrolin/server/cron/photos_sync.php >/dev/null 2>&1
 8,23,38,53 * * * * php /var/www/chytrolin/server/cron/video_sync.php >/dev/null 2>&1
 ```
 Připomínky cron nepotřebují – tablet se serveru ptá každých 30 s.
@@ -125,11 +130,11 @@ Tablety si novou verzi načtou samy do 5 minut, až budou v klidu. Hned: Admin �
 mysqldump chytrolin | gzip > zaloha-$(date +%F).sql.gz
 tar czf storage-$(date +%F).tgz server/storage/recipes server/storage/photos
 ```
-Plus `server/config.php`, `/etc/chytrolin/drive-service-account.json` a **podpisový keystore APK** (mimo server).
+Plus `server/config.php`, `/etc/chytrolin/rclone/rclone.conf` a **podpisový keystore APK** (mimo server).
 
 ## Kontrola po nasazení
 - `https://…/admin/` – Přehled ukazuje počasí a jmeniny; Fotky ukazují poslední synchronizaci; Asistent má „klíč nastaven“.
-- `server/storage/logs/app-RRRR-MM.log` – chyby (Open-Meteo, RSS, Drive, Gemini).
+- `server/storage/logs/app-RRRR-MM.log` – chyby (Open-Meteo, RSS, OneDrive, Gemini).
 - Na tabletu `https://…/wake-test.html` – ladění oslovení (živý přepis, aktivace).
 
 ## Lokální vývoj

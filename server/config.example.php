@@ -62,18 +62,12 @@ return [
     'GEMINI_TTS_VOICE' => 'Puck',
     'GEMINI_TTS_STYLE' => 'přátelsky, klidně a přirozeně, jako dobrý kamarád; česky',
 
-    // Fotky z Google Disku: service account (JSON klíč MIMO public/ a mimo git, např. /etc/chytrolin/drive.json)
-    // a ID sdílené složky (z adresy https://drive.google.com/drive/folders/<ID>). Složku nasdílejte na e-mail service accountu.
-    'DRIVE_KEY_FILE'  => '/etc/chytrolin/drive-service-account.json',
-    'DRIVE_FOLDER_ID' => '',
-
-    // Naše videa: složka s videi na Disku (stejný service account, složku mu nasdílejte jako Čtenář).
-    // Prázdné = jen videa nahraná přímo na server do server/storage/video-inbox. Převádí je ffmpeg (apt install ffmpeg).
-    'DRIVE_VIDEO_FOLDER_ID' => '',
-    // Naše videa z OneDrivu (nebo jiného úložiště) přes rclone: název remote + složka a soubor s přihlášením
-    // (mimo git, zapisovatelný pro www-data – rclone do něj ukládá obnovený token). Návod: docs/DEPLOY.md krok 7b.
-    'RCLONE_VIDEO_REMOTE' => '',          // např. 'onedrive:maminka/videa'
-    'RCLONE_CONFIG'       => '/etc/chytrolin/rclone/rclone.conf',
+    // OneDrive přes rclone (fotky i Naše videa). Návod na přihlášení: docs/DEPLOY.md krok 7.
+    // Hodnota = název remote v rclone + složka. Prázdné = vypnuto.
+    'RCLONE_PHOTOS_REMOTE' => '',          // např. 'onedrive:maminka/fotky' (podsložky = od koho fotka je)
+    'RCLONE_VIDEO_REMOTE'  => '',          // např. 'onedrive:maminka/videa' (převádí je ffmpeg: apt install ffmpeg)
+    // Soubor s přihlášením k OneDrivu – TAJNÉ, mimo git a public/, zapisovatelný pro www-data (rclone do něj ukládá obnovený token).
+    'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
     // 'RCLONE_BIN' => 'rclone',
     // 'FFMPEG_BIN'  => 'ffmpeg',
     // 'FFPROBE_BIN' => 'ffprobe',

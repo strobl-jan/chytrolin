@@ -1,7 +1,7 @@
 <?php
 /**
  * Zmenšování obrázků přes GD (otočení podle EXIF, uložení jako JPEG).
- * HEIC GD neumí – to řeší až sync fotek z Disku (fáze 4, Imagick).
+ * HEIC GD neumí – to řeší sync fotek (photos.php, Imagick).
  */
 declare(strict_types=1);
 
