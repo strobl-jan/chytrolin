@@ -17,6 +17,11 @@ Kompletní specifikace: `docs/SPEC.md`. Před každou fází si ji přečti.
 - Tablet se autentizuje tokenem zařízení, admin přihlášením (password_hash) + CSRF.
 - Mikrofon: zvuk se posílá ven **až po detekci oslovení**. Nikdy jinak.
 
+## Produkce
+Příkazy pro Jana piš pro skutečný server: uživatel `chytrolin` (ne www-data), repo `/var/www/chytrolin.vaswebar.cz/app`,
+PHP `/usr/local/lsws/lsphp83/bin/php`, tajné soubory v `/var/www/chytrolin.vaswebar.cz/secrets/`, nasazení `sudo chytrolin-deploy`.
+Podrobně `docs/DEPLOY.md` → Produkční server.
+
 ## Pracovní postup
 - Pracuj po fázích ze `docs/SPEC.md`. Na začátku fáze krátký plán, na konci ověření kritérií hotovo.
 - Externí API, URL feedů, verze knihoven a modely **ověř**, nehádej (Open-Meteo, RSS ČT24/iROZHLAS, vosk-browser + český model, Gemini model ID a free tier limity).

@@ -50,8 +50,8 @@ const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif'];
 function photos_remote(): string { return rclone_remote_for('RCLONE_PHOTOS_REMOTE'); }
 
 /**
- * Od koho fotka je: název první podsložky („Jany/IMG_1.jpg“ → „Jany“).
- * Na tabletu se ukáže „Nová fotka od Jany“ – podsložky proto pojmenovat ve 2. pádě.
+ * Od koho fotka je: název první podsložky („Honza/IMG_1.jpg“ → „Honza“).
+ * Na tabletu „Nová fotka · Honza“ – jméno se neskloňuje, složky stačí pojmenovat normálně.
  */
 function photo_uploader(string $path): ?string
 {

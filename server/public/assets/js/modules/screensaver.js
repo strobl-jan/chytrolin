@@ -63,8 +63,8 @@ function showPhoto() {
     layers[activeLayer].classList.remove('visible');
     activeLayer = 1 - activeLayer;
     setChildren(captionEl,
-      p.is_new ? h('div', { class: 'new', text: `Nová fotka od ${p.uploader || 'rodiny'}` }) : null,
-      !p.is_new && p.uploader ? h('div', { text: `Od ${p.uploader}` }) : null,
+      p.is_new ? h('div', { class: 'new', text: p.uploader ? `Nová fotka · ${p.uploader}` : 'Nová fotka' }) : null,
+      !p.is_new && p.uploader ? h('div', { text: `Fotka: ${p.uploader}` }) : null,
       nameText ? h('div', { text: nameText }) : null,
     );
   };

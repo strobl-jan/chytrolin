@@ -71,9 +71,9 @@ Zdroj: Janova složka na OneDrivu (změna 12/2026 – Google Disk se service acc
 Cron `photos_sync.php` každých 15 min:
 - rclone (`lsjson -R`, `copyto`), přihlášení výchozí aplikací rclone s oprávněním jen ke čtení, `rclone.conf` mimo git a web,
 - stáhnout nové, otočit podle EXIF, zmenšit na max 1280×800 + náhled, HEIC → JPG (Imagick s libheif, jinak přeskočit a zalogovat),
-- od koho fotka je = název podsložky (2. pád, „Nová fotka od Jany“),
+- od koho fotka je = název podsložky („Nová fotka · Honza“, jméno se neskloňuje),
 - soubory smazané na OneDrivu skrýt.
-Tablet: dlaždice s prolínáním + spořič obrazovky. U nové fotky popisek „Nová fotka od …“ (24 h).
+Tablet: dlaždice s prolínáním + spořič obrazovky. U nové fotky popisek „Nová fotka · jméno“ (24 h).
 Videa v1 ignorovat.
 
 ## 4. Chytrolín (hlas)

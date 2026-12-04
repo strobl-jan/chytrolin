@@ -69,7 +69,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 ## Co musí dodat / udělat Jan
 - [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.
 - [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `RCLONE_*`, `SEARXNG_URL`.
-- [ ] rclone + přihlášení k OneDrivu, složky `maminka/fotky` a `maminka/videa` (DEPLOY krok 7).
+- [ ] rclone + přihlášení k OneDrivu, složky `Maminka_tablet/Fotky` a `Maminka_tablet/Videa` (DEPLOY krok 7).
 - [ ] Docker + SearXNG (DEPLOY krok 8), cron (krok 9).
 - [ ] Naše videa: `sudo apt install ffmpeg`, cron `video_sync.php` (DEPLOY krok 7b).
 - [ ] Podpisový keystore pro APK (TABLET_SETUP krok 1) – uschovat, nikdy necommitovat.

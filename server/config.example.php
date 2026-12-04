@@ -64,8 +64,8 @@ return [
 
     // OneDrive přes rclone (fotky i Naše videa). Návod na přihlášení: docs/DEPLOY.md krok 7.
     // Hodnota = název remote v rclone + složka. Prázdné = vypnuto.
-    'RCLONE_PHOTOS_REMOTE' => '',          // např. 'onedrive:maminka/fotky' (podsložky = od koho fotka je)
-    'RCLONE_VIDEO_REMOTE'  => '',          // např. 'onedrive:maminka/videa' (převádí je ffmpeg: apt install ffmpeg)
+    'RCLONE_PHOTOS_REMOTE' => '',          // např. 'onedrive:Maminka_tablet/Fotky' (podsložky = od koho fotka je)
+    'RCLONE_VIDEO_REMOTE'  => '',          // např. 'onedrive:Maminka_tablet/Videa' (převádí je ffmpeg: apt install ffmpeg)
     // Soubor s přihlášením k OneDrivu – TAJNÉ, mimo git a public/, zapisovatelný pro www-data (rclone do něj ukládá obnovený token).
     'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
     // 'RCLONE_BIN' => 'rclone',

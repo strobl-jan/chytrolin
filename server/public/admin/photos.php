@@ -34,7 +34,7 @@ admin_header('Fotky', $admin);
     <span class="badge warn">OneDrive pro fotky není nastavený</span> – <code>RCLONE_PHOTOS_REMOTE</code> v config.php (návod docs/DEPLOY.md krok 7).<br>
   <?php else: ?>
   Zdroj: <code><?= e(photos_remote()) ?></code> přes rclone<?= ($p = rclone_problem()) ? ' <span class="badge err">' . e($p) . '</span>' : '' ?>, synchronizace každých 15 minut.
-  Podsložka = od koho fotka je (pojmenujte ji ve 2. pádě, např. „Jany“ → „Nová fotka od Jany“).<br>
+  Podsložka = od koho fotka je (např. „Honza“ → na tabletu „Nová fotka · Honza“).<br>
   <?php endif; ?>
   <?php if ($status): ?>
     Poslední synchronizace <?= e(date('j. n. G:i', (int) $status['at'])) ?>:

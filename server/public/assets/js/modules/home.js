@@ -177,7 +177,7 @@ function startPhotoFrame(frame) {
       next.classList.add('visible');
       layers[active].classList.remove('visible');
       active = 1 - active;
-      caption.textContent = p.is_new ? `Nová fotka od ${p.uploader || 'rodiny'}` : '';
+      caption.textContent = p.is_new ? (p.uploader ? `Nová fotka · ${p.uploader}` : 'Nová fotka') : '';
       caption.hidden = !p.is_new;
     };
     img.src = p.url;

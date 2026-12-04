@@ -57,8 +57,11 @@ Bez klíče aplikace normálně běží, asistent jen řekne „Asistent zatím 
 ## 7. OneDrive (rodinné fotky a Naše videa)
 Server čte z OneDrivu přes [rclone](https://rclone.org/onedrive/) jen ke čtení. rclone má pro OneDrive vlastní
 přihlašovací aplikaci, takže není potřeba nic registrovat u Microsoftu ani zadávat platební kartu.
-Ve OneDrivu si založte složky, např. `maminka/fotky` (podsložka = od koho fotka je, pojmenovaná ve 2. pádě:
-`maminka/fotky/Jany/…` → na tabletu „Nová fotka od Jany“) a `maminka/videa` (i s podsložkami, např. pro seriál).
+Ve OneDrivu si založte složky, např. `Maminka_tablet/Fotky` (podsložka = od koho fotka je: `Fotky/Honza/…` → na tabletu
+„Nová fotka · Honza“) a `Maminka_tablet/Videa` (i s podsložkami, např. pro seriál). rclone rozlišuje velká a malá písmena.
+
+> Příkazy níže počítají s uživatelem PHP `www-data` a cestou `/var/www/chytrolin`. Na Janově produkci je to jinak –
+> viz **Produkční server** na konci tohoto souboru.
 
 1. Na VPS aktuální rclone (balík v apt bývá starý): `sudo -v ; curl https://rclone.org/install.sh | sudo bash`
 2. Složka pro přihlášení – tajná, mimo git i web, zapisovatelná pro www-data (rclone do ní ukládá obnovený token):
@@ -72,11 +75,11 @@ Ve OneDrivu si založte složky, např. `maminka/fotky` (podsložka = od koho fo
    **přesně ten vypsaný příkaz**, přihlaste se do Microsoftu a povolte přístup. Vypsaný token (blok mezi `--->` a `<---`)
    vložte zpět na VPS do `config_token>`.
 5. Dál na VPS: `OneDrive Personal or Business` → vyberte svůj disk → potvrďte `y` → `q`.
-6. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:maminka`
+6. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:Maminka_tablet`
 7. `config.php`:
    ```php
-   'RCLONE_PHOTOS_REMOTE' => 'onedrive:maminka/fotky',
-   'RCLONE_VIDEO_REMOTE'  => 'onedrive:maminka/videa',
+   'RCLONE_PHOTOS_REMOTE' => 'onedrive:Maminka_tablet/Fotky',
+   'RCLONE_VIDEO_REMOTE'  => 'onedrive:Maminka_tablet/Videa',
    'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
    ```
 8. Fotky: `sudo -u www-data php server/cron/photos_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
@@ -144,3 +147,19 @@ php server/bin/migrate.php && server/bin/fetch-vosk.sh
 php -S 127.0.0.1:8080 -t server/public
 ```
 Na `localhost` funguje i service worker a mikrofon (localhost se počítá jako zabezpečený původ).
+
+## Produkční server (chytrolin.vaswebar.cz)
+Skutečné hodnoty na Janově VPS (OpenLiteSpeed) – návody výše je nutné takto přeložit:
+
+| | Obecně v návodu | Produkce |
+|---|---|---|
+| Uživatel PHP / cronu | `www-data` | `chytrolin` |
+| Repozitář | `/var/www/chytrolin` | `/var/www/chytrolin.vaswebar.cz/app` |
+| PHP v příkazové řádce | `php` | `/usr/local/lsws/lsphp83/bin/php` |
+| Přihlášení k OneDrivu | `/etc/chytrolin/rclone/rclone.conf` | `/var/www/chytrolin.vaswebar.cz/secrets/rclone/rclone.conf` |
+| Nasazení | `./server/deploy.sh` | `sudo chytrolin-deploy` |
+
+Ruční běh cronu (HOME kvůli rclone):
+```bash
+sudo -u chytrolin -H env HOME=/var/www/chytrolin.vaswebar.cz/tmp /usr/local/lsws/lsphp83/bin/php /var/www/chytrolin.vaswebar.cz/app/server/cron/photos_sync.php
+```
