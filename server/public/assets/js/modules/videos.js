@@ -1,6 +1,6 @@
 // Videa („mini televize“):
-//  - Naše videa: vlastní videa z Janova Disku, server je převede a posílá je sám (nativní <video>,
-//    pamatuje si, kde máma skončila),
+//  - Naše videa: vlastní videa z Janova OneDrivu – přehrávají se přímo odtud (server dá jen dočasný odkaz),
+//    pamatuje si, kde máma skončila,
 //  - YouTube: hledání přes náš server (SearXNG, bez klíče) a přehrávání v iframe youtube-nocookie.com.
 //    Oblíbená videa nastavuje Jan v adminu.
 
@@ -138,7 +138,21 @@ export default {
       }, { once: true });
       video.addEventListener('pause', () => save());
       video.addEventListener('ended', () => { save(true); toggleBig(false); });
+      // Odkaz na OneDrive platí jen omezenou dobu – po chybě si vzít nový a pokračovat od stejného místa
+      let retries = 0;
+      video.addEventListener('playing', () => { retries = 0; });
       video.addEventListener('error', () => {
+        if (retries < 3 && navigator.onLine !== false) {
+          retries++;
+          const at = video.currentTime;
+          const wasPlaying = !video.paused || video.autoplay;
+          video.src = `/api/library_file.php?id=${v.local}&r=${Date.now()}`;
+          video.addEventListener('loadedmetadata', () => {
+            if (at > 0) video.currentTime = at;
+            if (wasPlaying) video.play().catch(() => {});
+          }, { once: true });
+          return;
+        }
         setChildren(note, 'Video se nepodařilo načíst. Zkus to prosím za chvíli.');
         note.hidden = false;
       });

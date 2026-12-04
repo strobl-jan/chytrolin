@@ -1,6 +1,6 @@
 <?php
 /**
- * Cron: Naše videa – stáhne nová videa z Disku (nebo ze složky storage/video-inbox) a převede je pro tablet.
+ * Cron: Naše videa – načte seznam z OneDrivu, zjistí formát a co tablet neumí, převede a nahraje zpět na OneDrive.
  * Převod jednoho dílu může trvat desítky minut (běží s nízkou prioritou), proto zámek proti souběhu.
  * Doporučeno každých 15 minut:  8,23,38,53 * * * * php /cesta/server/cron/video_sync.php
  */

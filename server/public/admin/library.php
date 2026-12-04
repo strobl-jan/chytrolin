@@ -1,5 +1,5 @@
 <?php
-/** Admin: Naše videa – stav převodu, přejmenování, skrytí, smazání. */
+/** Admin: Naše videa – stav, přejmenování, skrytí. Videa samotná jsou jen na OneDrivu. */
 declare(strict_types=1);
 require __DIR__ . '/../../src/bootstrap.php';
 $admin = require_admin();
@@ -19,24 +19,11 @@ if (request_method() === 'POST') {
             break;
         case 'retry':
             db_query("UPDATE library_videos SET status = 'pending', attempts = 0, error = NULL WHERE id = ?", [$id]);
-            flash('ok', 'Video se zkusí převést znovu při příštím běhu cronu (do 15 minut).');
+            flash('ok', 'Video se zkusí připravit znovu při příštím běhu cronu (do 15 minut).');
             break;
         case 'reset':
             db_query('UPDATE library_videos SET position_s = 0, watched_at = NULL WHERE id = ?', [$id]);
             flash('ok', 'Video bude zase jako nové.');
-            break;
-        case 'delete':
-            if ($row) {
-                library_delete_files($row);
-                if ($row['source'] !== 'inbox') {
-                    // Z cloudu by se při další synchronizaci vrátilo – jen skrýt a smazat převedený soubor
-                    db_query("UPDATE library_videos SET hidden = 1, status = 'error', attempts = ?, error = 'Smazáno v adminu (v cloudu zůstává).', file = NULL WHERE id = ?",
-                        [LIBRARY_MAX_ATTEMPTS, $id]);
-                } else {
-                    db_query('DELETE FROM library_videos WHERE id = ?', [$id]);
-                }
-                flash('ok', 'Video smazáno ze serveru.');
-            }
             break;
         case 'check':
             try {
@@ -53,10 +40,9 @@ if (request_method() === 'POST') {
 $status = @json_decode((string) @file_get_contents(storage_path('cache/video_sync_status.json')), true);
 $rows = db_all('SELECT * FROM library_videos');
 usort($rows, static fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
-$used = array_sum(array_map(static fn ($r) => (int) ($r['file_size'] ?? 0), $rows));
-$free = @disk_free_space(library_dir());
+$free = @disk_free_space(storage_path());
 $size = static fn (?int $b) => $b === null ? '' : ($b >= 1e9 ? number_format($b / 1e9, 1, ',', ' ') . ' GB' : number_format($b / 1e6, 0, ',', ' ') . ' MB');
-$labels = ['pending' => ['warn', 'čeká na převod'], 'ready' => ['', 'na tabletu'], 'error' => ['err', 'chyba']];
+$labels = ['pending' => ['warn', 'čeká na cron'], 'ready' => ['', 'na tabletu'], 'error' => ['err', 'chyba']];
 admin_header('Naše videa', $admin);
 ?>
 <h1>Naše videa</h1>
@@ -66,10 +52,11 @@ admin_header('Naše videa', $admin);
   <?php else: ?>
     <span class="badge warn">OneDrive pro videa není nastavený</span> (<code>RCLONE_VIDEO_REMOTE</code> v config.php).
   <?php endif; ?>
-  Videa jde nahrát i rovnou na server do <code><?= e(library_inbox_dir()) ?></code> (scp/SFTP); po převodu se originál ze schránky smaže.<br>
+  Tablet hraje videa přímo z OneDrivu. Video ve formátu, který tablet neumí (MKV, AC3/DTS, HEVC…), server jednou převede
+  a MP4 nahraje na OneDrive do <code><?= e(LIBRARY_CONVERTED_DIR) ?>/</code> – na serveru je jen dočasně během převodu
+  (potřebuje volné místo zhruba dvojnásobek velikosti videa).<br>
   ffmpeg: <?= library_tools_ok() ? '<span class="badge">OK</span>' : '<span class="badge err">chybí – sudo apt install ffmpeg</span>' ?>
-  · převedená videa <?= e($size($used)) ?>
-  <?= $free !== false ? '· volno na disku ' . e($size((int) $free)) : '' ?><br>
+  <?= $free !== false ? '· volno na disku serveru ' . e($size((int) $free)) : '' ?><br>
   <?php if ($status): ?>
     Poslední běh cronu <?= e(date('j. n. G:i', (int) $status['at'])) ?>:
     <?= !empty($status['running']) ? '<span class="badge warn">právě převádí</span>' : ($status['ok'] ? '<span class="badge">OK</span>' : '<span class="badge err">chyba</span> ' . e($status['error'] ?? '')) ?>
@@ -84,8 +71,8 @@ admin_header('Naše videa', $admin);
   <?php foreach ($rows as $r): $fid = 'lib' . (int) $r['id']; [$cls, $label] = $labels[$r['status']] ?? ['warn', $r['status']]; ?>
   <tr>
     <td><input form="<?= $fid ?>" type="text" name="title" value="<?= e($r['title']) ?>" maxlength="200" required style="min-width:20em"></td>
-    <td class="muted"><?= e($r['source_name']) ?><br><?= $r['source'] === 'rclone' ? 'OneDrive' : 'server' ?>
-      <?= $r['source_size'] ? ' · ' . e($size((int) $r['source_size'])) : '' ?></td>
+    <td class="muted"><?= e($r['source_name']) ?><br><?= $r['source_size'] ? e($size((int) $r['source_size'])) : '' ?>
+      <?= $r['status'] === 'ready' ? ($r['converted'] ? ' · převedeno pro tablet' : ' · hraje se přímo') : '' ?></td>
     <td><span class="badge <?= $cls ?>"><?= e($label) ?></span>
       <?= $r['error'] ? '<br><small>' . e($r['error']) . '</small>' : '' ?>
       <?= $r['position_s'] ? '<br><small>rozkoukáno ' . e(gmdate($r['position_s'] >= 3600 ? 'G:i:s' : 'i:s', (int) $r['position_s'])) . '</small>' : '' ?></td>
@@ -102,10 +89,10 @@ admin_header('Naše videa', $admin);
       <?php if ($r['position_s'] || $r['watched_at']): ?>
       <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="reset"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="btn small secondary" type="submit">Jako nové</button></form>
       <?php endif; ?>
-      <form method="post" data-confirm="Smazat „<?= e($r['title']) ?>“ ze serveru?"><?= csrf_field() ?><input type="hidden" name="do" value="delete"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><button class="btn small danger" type="submit">Smazat</button></form>
     </td>
   </tr>
   <?php endforeach; ?>
   <?php if (!$rows): ?><tr><td colspan="6" class="muted">Zatím žádná videa.</td></tr><?php endif; ?>
 </table></div>
+<p class="muted">Video odstraníte smazáním na OneDrivu (zmizí i jeho převedená verze). Jen ho schovat jde zaškrtávátkem Zobrazit.</p>
 <?php admin_footer();

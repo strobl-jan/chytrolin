@@ -10,8 +10,8 @@ header('Referrer-Policy: no-referrer');
 // CSP: jen vlastní skripty. Výjimky kvůli rozpoznávání řeči Vosk (WASM + Emscripten ve Web Workeru z blobu):
 // 'wasm-unsafe-eval', 'unsafe-eval' a worker-src blob:. Riziko je nízké – žádný cizí skript se nenačítá
 // a data se do stránky nikdy nevkládají jako HTML (jen textContent).
-// Rádio: media-src https: (streamy českých rádií). Videa: přehrávač youtube-nocookie.com v iframe, náhledy z i.ytimg.com.
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob: https:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+// Rádio: media-src https: (streamy českých rádií). Videa: přehrávač youtube-nocookie.com v iframe; náhledy (i.ytimg.com) a fotky/videa z OneDrivu přímo od Microsoftu (img-src/media-src https:).
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 
 // Párování zařízení
 if (isset($_GET['pair'])) {

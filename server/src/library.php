@@ -1,35 +1,27 @@
 <?php
 /**
- * Naše videa: vlastní videa z OneDrivu přes rclone (RCLONE_VIDEO_REMOTE) nebo nahraná přímo na server
- * do storage/video-inbox. Cron je stáhne a ffmpegem
- * převede na MP4 (H.264 + AAC stereo), které tablet (Android WebView) přehraje vždy – MKV, AC3/DTS zvuk
- * ani HEVC spolehlivě nepřehraje. Tablet video dostává jen z našeho serveru (po kouscích přes HTTP Range),
- * nikdy přímo z cloudu.
+ * Naše videa z OneDrivu (RCLONE_VIDEO_REMOTE). Na serveru se nic neukládá: tablet hraje video přímo
+ * z OneDrivu (server mu jen dá dočasný odkaz, viz api/library_file.php).
+ * Tablet (Android WebView) spolehlivě přehraje jen MP4 s H.264 a zvukem AAC. Video v jiném formátu
+ * (MKV, dabing AC3/DTS, HEVC…) cron jednou převede a MP4 nahraje zpět na OneDrive do podsložky
+ * LIBRARY_CONVERTED_DIR – na serveru je jen dočasně během převodu. Formát se zjišťuje ffprobe přímo
+ * z odkazu (přečte jen kousek souboru).
  */
 declare(strict_types=1);
 
 const LIBRARY_EXTENSIONS = ['mp4', 'm4v', 'mkv', 'avi', 'mov', 'webm', 'mpg', 'mpeg', 'ts', 'wmv', 'flv', '3gp'];
 const LIBRARY_MAX_ATTEMPTS = 3;
-const LIBRARY_MAX_HEIGHT = 720;   // tablet má 800 px na výšku, víc je zbytečné místo na disku
+const LIBRARY_MAX_HEIGHT = 720;   // tablet má 800 px na výšku, víc je zbytečná velikost
+const LIBRARY_CONVERTED_DIR = '_prevedeno_pro_tablet';
 
-function library_dir(string $sub = ''): string
+/** Dočasná složka pro převod (po převodu prázdná). */
+function library_tmp_dir(): string
 {
-    return storage_path('library' . ($sub !== '' ? '/' . $sub : ''));
+    return storage_path('library/tmp');
 }
 
-function library_inbox_dir(): string
-{
-    return storage_path('video-inbox');
-}
-
-function library_file_path(array $row, bool $thumb = false): ?string
-{
-    if (empty($row['file'])) {
-        return null;
-    }
-    $base = library_dir((string) $row['file']);
-    return $thumb ? preg_replace('/\.mp4$/', '.jpg', $base) : $base;
-}
+/** Složka s videi na OneDrivu, např. 'onedrive:Maminka_tablet/Videa'. */
+function library_remote(): string { return rclone_remote_for('RCLONE_VIDEO_REMOTE'); }
 
 function ffmpeg_bin(): string { return (string) config('FFMPEG_BIN', 'ffmpeg'); }
 function ffprobe_bin(): string { return (string) config('FFPROBE_BIN', 'ffprobe'); }
@@ -108,25 +100,32 @@ function library_exec(string $cmd, bool $withErrors = true): array
     return [$code, $withErrors ? mb_substr($text, -1500) : $text];
 }
 
-/**
- * Převede video pro tablet. Vrací délku v sekundách.
- * Video H.264 (8 bit, do 1080p) se jen zkopíruje, jinak se překóduje na H.264 720p.
- * Zvuk: přednostně česká stopa; AAC stereo se kopíruje, jinak se převede na AAC stereo.
- */
-function library_convert(string $src, string $dest): int
+/** ffprobe souboru nebo URL. */
+function library_probe(string $input): array
 {
-    [$code, $json] = library_exec(escapeshellarg(ffprobe_bin()) . ' -v error -print_format json -show_streams -show_format ' . escapeshellarg($src), false);
+    [$code, $json] = library_exec(escapeshellarg(ffprobe_bin()) . ' -v error -rw_timeout 30000000 -print_format json -show_streams -show_format '
+        . escapeshellarg($input), false);
     $probe = json_decode($json, true);
     if ($code !== 0 || !is_array($probe)) {
-        throw new RuntimeException('ffprobe soubor nepřečetl (není to video, nebo je poškozené).');
+        throw new RuntimeException('ffprobe soubor nepřečetl (není to video, je poškozené, nebo nejde stáhnout).');
     }
-    $video = $audio = null;
+    return $probe;
+}
+
+/**
+ * Rozbor ffprobe: obraz, nejlepší zvuková stopa (česká má přednost), délka a jestli tablet soubor
+ * přehraje tak, jak je (MP4 + H.264 8 bit do 1080p + AAC stereo jako první zvuková stopa).
+ */
+function library_analyze(array $probe): array
+{
+    $video = $audio = $firstAudio = null;
     $audioScore = -1;
     foreach ($probe['streams'] ?? [] as $s) {
         if (($s['codec_type'] ?? '') === 'video' && !$video && empty($s['disposition']['attached_pic'])) {
             $video = $s;
         }
         if (($s['codec_type'] ?? '') === 'audio') {
+            $firstAudio ??= $s;
             $lang = strtolower((string) ($s['tags']['language'] ?? ''));
             $score = in_array($lang, ['cze', 'ces', 'cs'], true) ? 2 : (!empty($s['disposition']['default']) ? 1 : 0);
             if ($score > $audioScore) {
@@ -137,12 +136,30 @@ function library_convert(string $src, string $dest): int
     if (!$video) {
         throw new RuntimeException('V souboru není obraz.');
     }
-    $duration = (int) round((float) ($probe['format']['duration'] ?? $video['duration'] ?? 0));
-
     $copyVideo = ($video['codec_name'] ?? '') === 'h264'
         && in_array($video['pix_fmt'] ?? '', ['yuv420p', 'yuvj420p'], true)
         && (int) ($video['height'] ?? 9999) <= 1080;
-    if ($copyVideo) {
+    $audioOk = !$audio || (($audio['codec_name'] ?? '') === 'aac' && (int) ($audio['channels'] ?? 9) <= 2);
+    $isMp4 = str_contains((string) ($probe['format']['format_name'] ?? ''), 'mp4');
+    return [
+        'video' => $video,
+        'audio' => $audio,
+        'duration' => (int) round((float) ($probe['format']['duration'] ?? $video['duration'] ?? 0)),
+        'copy_video' => $copyVideo,
+        'audio_ok' => $audioOk,
+        'direct' => $isMp4 && $copyVideo && $audioOk && (!$audio || $audio['index'] === $firstAudio['index']),
+    ];
+}
+
+/**
+ * Převede video pro tablet (podle library_analyze). Obraz H.264 (8 bit, do 1080p) se jen zkopíruje,
+ * jinak se překóduje na H.264 720p. Zvuk: vybraná stopa, AAC stereo se kopíruje, jinak AAC stereo.
+ */
+function library_convert(string $src, string $dest, array $a): void
+{
+    $video = $a['video'];
+    $audio = $a['audio'];
+    if ($a['copy_video']) {
         $vArgs = '-c:v copy';
     } else {
         $filters = [];
@@ -156,63 +173,57 @@ function library_convert(string $src, string $dest): int
     $aArgs = '';
     if ($audio) {
         $map .= ' -map 0:' . (int) $audio['index'];
-        $aArgs = ($audio['codec_name'] ?? '') === 'aac' && (int) ($audio['channels'] ?? 9) <= 2
-            ? '-c:a copy' : '-c:a aac -b:a 160k -ac 2';
+        $aArgs = $a['audio_ok'] ? '-c:a copy' : '-c:a aac -b:a 160k -ac 2';
     }
-
-    $tmp = $dest . '.part.mp4';
     $cmd = 'nice -n 19 ' . escapeshellarg(ffmpeg_bin()) . ' -nostdin -hide_banner -loglevel error -y -i ' . escapeshellarg($src)
-        . " $map -sn -dn -map_metadata -1 $vArgs $aArgs -movflags +faststart " . escapeshellarg($tmp);
+        . " $map -sn -dn -map_metadata -1 $vArgs $aArgs -movflags +faststart -f mp4 " . escapeshellarg($dest);
     [$code, $out] = library_exec($cmd);
-    if ($code !== 0 || !is_file($tmp) || filesize($tmp) < 1024) {
-        @unlink($tmp);
+    if ($code !== 0 || !is_file($dest) || filesize($dest) < 1024) {
+        @unlink($dest);
         throw new RuntimeException('Převod selhal: ' . mb_substr($out, -300));
     }
-    rename($tmp, $dest);
-
-    // Náhled: snímek kousek od začátku (úvodní titulky bývají černé)
-    $at = $duration > 0 ? min(120, max(1, (int) ($duration * 0.1))) : 1;
-    $thumb = preg_replace('/\.mp4$/', '.jpg', $dest);
-    library_exec(escapeshellarg(ffmpeg_bin()) . " -nostdin -hide_banner -loglevel error -y -ss $at -i " . escapeshellarg($dest)
-        . " -frames:v 1 -vf scale=480:-2 -q:v 4 " . escapeshellarg($thumb));
-    return $duration;
 }
 
-/** Smaže soubory videa (MP4 i náhled). */
-function library_delete_files(array $row): void
+/** Kam na OneDrive patří převedená verze (název obsahuje otisk verze originálu). */
+function library_converted_path(string $sourcePath, string $rev): string
 {
-    if ($p = library_file_path($row)) {
-        @unlink($p);
-        @unlink((string) library_file_path($row, true));
-    }
+    return LIBRARY_CONVERTED_DIR . '/' . preg_replace('/\.[^.\/]+$/', '', $sourcePath) . '.' . substr(md5($rev), 0, 8) . '.mp4';
 }
 
-/** Složka s videi na OneDrivu přes rclone, např. 'onedrive:maminka/videa'. */
-function library_remote(): string { return rclone_remote_for('RCLONE_VIDEO_REMOTE'); }
+/** Smaže převedenou verzi z OneDrivu (a pak prázdné složky po ní). */
+function library_delete_remote(string $rel, callable $log, array &$convertedOnDrive = []): void
+{
+    unset($convertedOnDrive[$rel]);
+    [$code, $out] = rclone_exec(rclone_cmd('deletefile ' . escapeshellarg(rclone_join(library_remote(), $rel))));
+    $log($code === 0 ? "Smazána převedená verze: $rel" : "Nepodařilo se smazat $rel: " . mb_substr($out, -200));
+    rclone_exec(rclone_cmd('rmdirs --leave-root ' . escapeshellarg(rclone_join(library_remote(), LIBRARY_CONVERTED_DIR))));
+}
 
-/** Videa, která už ve zdroji nejsou, smaže i u nás. */
-function library_remove_missing(string $source, array $seen, callable $log, string $where): int
+/** Videa, která už na OneDrivu nejsou, smaže ze seznamu (i s jejich převedenou verzí). */
+function library_remove_missing(array $seen, callable $log, array &$convertedOnDrive): int
 {
     $n = 0;
-    foreach (db_all('SELECT * FROM library_videos WHERE source = ?', [$source]) as $r) {
+    foreach (db_all('SELECT * FROM library_videos') as $r) {
         if (!isset($seen[$r['source_id']])) {
-            library_delete_files($r);
+            if ($r['converted'] && $r['play_path']) {
+                library_delete_remote((string) $r['play_path'], $log, $convertedOnDrive);
+            }
             db_query('DELETE FROM library_videos WHERE id = ?', [$r['id']]);
             $n++;
-            $log("Smazáno (už není $where): " . $r['title']);
+            $log('Smazáno (už není na OneDrivu): ' . $r['title']);
         }
     }
     return $n;
 }
 
 /** Zapíše zdroj (nový / změněný) do tabulky. */
-function library_upsert(string $source, string $sourceId, string $rev, string $name, ?int $size): void
+function library_upsert(string $sourceId, string $rev, string $name, ?int $size): void
 {
-    $row = db_one('SELECT id, source_rev, status FROM library_videos WHERE source = ? AND source_id = ?', [$source, $sourceId]);
+    $row = db_one('SELECT id, source_rev FROM library_videos WHERE source_id = ?', [$sourceId]);
     if (!$row) {
         db_query("INSERT INTO library_videos (source, source_id, source_rev, source_name, source_size, title, status, created_at)
-                  VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)",
-            [$source, $sourceId, $rev, mb_substr($name, 0, 255), $size, library_title($name), db_datetime(now())]);
+                  VALUES ('onedrive', ?, ?, ?, ?, ?, 'pending', ?)",
+            [$sourceId, $rev, mb_substr($name, 0, 255), $size, library_title($name), db_datetime(now())]);
     } elseif ($row['source_rev'] !== $rev) {
         db_query("UPDATE library_videos SET source_rev = ?, source_name = ?, source_size = ?, status = 'pending', attempts = 0, error = NULL
                   WHERE id = ?", [$rev, mb_substr($name, 0, 255), $size, $row['id']]);
@@ -220,58 +231,37 @@ function library_upsert(string $source, string $sourceId, string $rev, string $n
 }
 
 /**
- * Synchronizace: najde nová videa (OneDrive, inbox), převede čekající. Běží z cronu (může trvat dlouho)
- * nebo z adminu jen jako kontrola seznamu ($convert = false).
- * $log = funkce pro průběžný výpis (cron).
+ * Synchronizace: načte seznam z OneDrivu a připraví čekající videa (zjistí formát, případně převede
+ * a nahraje zpět). Běží z cronu (převod trvá dlouho), z adminu jen jako kontrola seznamu ($convert = false).
  */
 function library_sync(bool $convert = true, ?callable $log = null): array
 {
     $log ??= static fn (string $m) => null;
     $sum = ['found' => 0, 'converted' => 0, 'removed' => 0, 'errors' => []];
-
-    // Výpadek jednoho zdroje nesmí zastavit ostatní (ani převod už nalezených videí)
-    $source = static function (string $label, callable $fn) use (&$sum, $log): void {
-        try {
-            $fn();
-        } catch (Throwable $e) {
-            $sum['errors'][] = "$label: " . $e->getMessage();
-            $log("CHYBA ($label): " . $e->getMessage());
-        }
-    };
-
-    // 1) OneDrive (nebo jiné úložiště) přes rclone
-    if (library_remote() !== '') {
-        $source('OneDrive', static function () use (&$sum, $log): void {
-            $files = rclone_list(library_remote(), LIBRARY_EXTENSIONS);
-            $seen = [];
-            foreach ($files as $f) {
-                $path = (string) $f['Path'];
-                if (mb_strlen($path) > 190) {
-                    $log('Přeskočeno (příliš dlouhá cesta): ' . $path);
-                    continue;
-                }
-                $seen[$path] = true;
-                library_upsert('rclone', $path, rclone_rev($f), (string) $f['Name'], isset($f['Size']) ? (int) $f['Size'] : null);
-            }
-            $sum['found'] += count($seen);
-            $sum['removed'] += library_remove_missing('rclone', $seen, $log, 'na OneDrivu');
-        });
+    $remote = library_remote();
+    if ($remote === '') {
+        return $sum;
     }
+    media_cleanup_legacy();
 
-    // 2) Složka storage/video-inbox na serveru (soubory nahrané přes scp/SFTP)
-    $inbox = library_inbox_dir();
-    foreach (scandir($inbox) ?: [] as $name) {
-        $path = "$inbox/$name";
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        if ($name[0] === '.' || !is_file($path) || !in_array($ext, LIBRARY_EXTENSIONS, true)) {
+    $files = rclone_list($remote, LIBRARY_EXTENSIONS);
+    $seen = [];
+    $convertedOnDrive = [];
+    foreach ($files as $f) {
+        $path = (string) $f['Path'];
+        if (str_starts_with($path, LIBRARY_CONVERTED_DIR . '/')) {
+            $convertedOnDrive[$path] = true;
             continue;
         }
-        if (time() - (int) filemtime($path) < 120) {
-            continue; // soubor se možná ještě nahrává
+        if (mb_strlen($path) > 190) {
+            $log('Přeskočeno (příliš dlouhá cesta): ' . $path);
+            continue;
         }
-        library_upsert('inbox', mb_substr($name, 0, 190), filesize($path) . '-' . filemtime($path), $name, (int) filesize($path));
-        $sum['found']++;
+        $seen[$path] = true;
+        library_upsert($path, rclone_rev($f), (string) $f['Name'], isset($f['Size']) ? (int) $f['Size'] : null);
     }
+    $sum['found'] = count($seen);
+    $sum['removed'] = library_remove_missing($seen, $log, $convertedOnDrive);
 
     if (!$convert) {
         return $sum;
@@ -280,37 +270,56 @@ function library_sync(bool $convert = true, ?callable $log = null): array
         throw new RuntimeException('Na serveru chybí ffmpeg (sudo apt install ffmpeg).');
     }
 
-    // 3) Převod čekajících (a chybných, dokud nevyčerpají pokusy)
     $todo = db_all("SELECT * FROM library_videos WHERE status = 'pending' OR (status = 'error' AND attempts < ?) ORDER BY id", [LIBRARY_MAX_ATTEMPTS]);
     foreach ($todo as $r) {
-        $log('Převádím: ' . $r['source_name']);
+        $log('Zpracovávám: ' . $r['source_name']);
         db_query('UPDATE library_videos SET attempts = attempts + 1 WHERE id = ?', [$r['id']]);
-        $tmpSrc = null;
+        $tmpSrc = $tmpOut = null;
         try {
-            $need = (int) ($r['source_size'] ?? 0) * 2 + 500_000_000;
-            $free = @disk_free_space(library_dir());
-            if ($free !== false && $free < $need) {
-                throw new RuntimeException(sprintf('Málo místa na disku serveru (volno %.1f GB, potřeba asi %.1f GB).', $free / 1e9, $need / 1e9));
+            $url = od_download_url($remote, (string) $r['source_id']);
+            if (!$url) {
+                throw new RuntimeException('Soubor na OneDrivu není.');
             }
-            if ($r['source'] === 'rclone') {
-                $tmpSrc = library_dir('tmp/' . $r['id'] . '.src');
-                rclone_download(library_remote(), $r['source_id'], $tmpSrc);
-                $src = $tmpSrc;
+            $a = library_analyze(library_probe($url));
+            $old = $r['converted'] && $r['play_path'] ? (string) $r['play_path'] : null;
+
+            if ($a['direct']) {
+                $play = (string) $r['source_id'];
+                $converted = 0;
+                $log('  formát je pro tablet v pořádku – hraje se přímo');
             } else {
-                $src = $inbox . '/' . basename($r['source_id']);
-                if (!is_file($src)) {
-                    throw new RuntimeException('Soubor už ve složce video-inbox není.');
+                $play = library_converted_path((string) $r['source_id'], (string) $r['source_rev']);
+                $converted = 1;
+                if (isset($convertedOnDrive[$play])) {
+                    $log('  převedená verze už na OneDrivu je');
+                } else {
+                    $need = (int) ($r['source_size'] ?? 0) * 2 + 500_000_000;
+                    $free = @disk_free_space(storage_path());
+                    if ($free !== false && $free < $need) {
+                        throw new RuntimeException(sprintf('Málo místa na disku serveru pro dočasný převod (volno %.1f GB, potřeba asi %.1f GB).', $free / 1e9, $need / 1e9));
+                    }
+                    $tmpSrc = library_tmp_dir() . '/' . $r['id'] . '.src';
+                    $tmpOut = library_tmp_dir() . '/' . $r['id'] . '.mp4';
+                    $log('  stahuji originál (dočasně)…');
+                    rclone_download($remote, (string) $r['source_id'], $tmpSrc);
+                    $log('  převádím…');
+                    library_convert($tmpSrc, $tmpOut, $a);
+                    @unlink($tmpSrc);
+                    $log('  nahrávám převedenou verzi na OneDrive…');
+                    [$code, $out] = rclone_exec(rclone_cmd('copyto --retries 2 ' . escapeshellarg($tmpOut) . ' ' . escapeshellarg(rclone_join($remote, $play))));
+                    if ($code !== 0) {
+                        throw new RuntimeException('Nahrání na OneDrive selhalo' . (preg_match('/accessDenied|403|denied/i', $out)
+                            ? ' – přihlášení rclone nemá právo zápisu (docs/DEPLOY.md krok 7)' : '') . ': ' . mb_substr($out, -300));
+                    }
+                    $convertedOnDrive[$play] = true;
+                    $sum['converted']++;
                 }
             }
-            $file = $r['id'] . '-' . bin2hex(random_bytes(6)) . '.mp4';
-            $duration = library_convert($src, library_dir($file));
-            library_delete_files($r); // starší verze (změněný soubor)
-            db_query("UPDATE library_videos SET status = 'ready', error = NULL, file = ?, file_size = ?, duration_s = ? WHERE id = ?",
-                [$file, filesize(library_dir($file)), $duration, $r['id']]);
-            if ($r['source'] === 'inbox') {
-                @unlink($src); // originál ze schránky už není potřeba (šetří místo)
+            db_query("UPDATE library_videos SET status = 'ready', error = NULL, play_path = ?, converted = ?, duration_s = ? WHERE id = ?",
+                [$play, $converted, $a['duration'], $r['id']]);
+            if ($old && $old !== $play) {
+                library_delete_remote($old, $log, $convertedOnDrive); // převod starší verze (soubor se mezitím změnil)
             }
-            $sum['converted']++;
             $log('  hotovo: ' . $r['title']);
         } catch (Throwable $e) {
             db_query("UPDATE library_videos SET status = 'error', error = ? WHERE id = ?", [mb_substr($e->getMessage(), 0, 500), $r['id']]);
@@ -318,10 +327,32 @@ function library_sync(bool $convert = true, ?callable $log = null): array
             app_log('warning', 'Video ' . $r['source_name'] . ': ' . $e->getMessage());
             $log('  CHYBA: ' . $e->getMessage());
         } finally {
-            if ($tmpSrc) {
-                @unlink($tmpSrc);
+            foreach ([$tmpSrc, $tmpOut] as $t) {
+                if ($t) {
+                    @unlink($t);
+                }
             }
         }
     }
+
+    // Převedené verze, ke kterým už žádný originál nepatří
+    $used = array_flip(array_column(db_all('SELECT play_path FROM library_videos WHERE converted = 1 AND play_path IS NOT NULL'), 'play_path'));
+    foreach (array_keys($convertedOnDrive) as $p) {
+        if (!isset($used[$p])) {
+            library_delete_remote($p, $log, $convertedOnDrive);
+        }
+    }
     return $sum;
+}
+
+/** Dočasný odkaz na video pro přehrávač, nebo null. */
+function library_play_url(array $row): ?string
+{
+    return $row['play_path'] ? od_download_url(library_remote(), (string) $row['play_path']) : null;
+}
+
+/** Odkaz na náhled videa (vyrábí ho OneDrive), nebo null. */
+function library_thumb_url(array $row): ?string
+{
+    return $row['play_path'] ? od_thumb_url(library_remote(), (string) $row['play_path'], 'c480x300') : null;
 }

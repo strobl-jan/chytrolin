@@ -68,6 +68,7 @@ return [
     'RCLONE_VIDEO_REMOTE'  => '',          // např. 'onedrive:Maminka_tablet/Videa' (převádí je ffmpeg: apt install ffmpeg)
     // Soubor s přihlášením k OneDrivu – TAJNÉ, mimo git a public/, zapisovatelný pro www-data (rclone do něj ukládá obnovený token).
     'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
+    // 'GRAPH_API_URL' => 'https://graph.microsoft.com/v1.0',   // jen pro testy
     // 'RCLONE_BIN' => 'rclone',
     // 'FFMPEG_BIN'  => 'ffmpeg',
     // 'FFPROBE_BIN' => 'ffprobe',

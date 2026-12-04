@@ -1,7 +1,7 @@
 <?php
 /**
  * Zmenšování obrázků přes GD (otočení podle EXIF, uložení jako JPEG).
- * HEIC GD neumí – to řeší sync fotek (photos.php, Imagick).
+ * HEIC GD neumí (rodinné fotky z OneDrivu zmenšuje OneDrive, viz photos.php).
  */
 declare(strict_types=1);
 

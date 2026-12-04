@@ -2,8 +2,7 @@
 
 ## Požadavky
 - **PHP 8.2+** s rozšířeními: `pdo_mysql`, `curl`, `mbstring`, `gd`, `exif`, `openssl`, `simplexml` (balík php-xml), `session`.
-  Volitelně `imagick` s podporou HEIC (fotky z iPhonu) – bez něj se HEIC fotky přeskočí a zalogují.
-  Kontrola: `php -m`, HEIC: `php -r 'var_dump(in_array("HEIC", Imagick::queryFormats("HEI*")));'`
+  Kontrola: `php -m`.
 - **MariaDB 10.5+**.
 - **LiteSpeed nebo Apache** s povoleným `.htaccess` (`AllowOverride All`).
 - **HTTPS** (Let's Encrypt) – bez něj nefunguje mikrofon, offline režim (service worker) ani tichá aktualizace APK.
@@ -37,7 +36,7 @@ Vyplňte: `DB_PASS`, `BASE_URL` (https://…), `KIOSK_EXIT_PIN`, `GEMINI_API_KEY
 
 ## 4. Storage a práva
 ```bash
-mkdir -p server/storage/{cache,logs,recipes,photos} server/public/apk
+mkdir -p server/storage/{cache,logs,recipes,backgrounds,library/tmp} server/public/apk
 chown -R www-data:www-data server/storage server/public/apk     # uživatel PHP (LiteSpeed často nobody)
 ```
 
@@ -55,8 +54,12 @@ php server/bin/create_admin.php jan       # heslo min. 10 znaků
 Bez klíče aplikace normálně běží, asistent jen řekne „Asistent zatím není nastavený“.
 
 ## 7. OneDrive (rodinné fotky a Naše videa)
-Server čte z OneDrivu přes [rclone](https://rclone.org/onedrive/) jen ke čtení. rclone má pro OneDrive vlastní
-přihlašovací aplikaci, takže není potřeba nic registrovat u Microsoftu ani zadávat platební kartu.
+**Fotky a videa zůstávají jen na OneDrivu – na serveru se neukládají.** Server si pamatuje jen seznam (a kde máma
+ve videu skončila); tablet dostane od serveru dočasný odkaz (platí minuty) a obrázek či video si stáhne přímo od Microsoftu.
+Fotky zmenšuje OneDrive (umí i HEIC z iPhonu). Přihlášení k OneDrivu má jen server.
+Seznam čte [rclone](https://rclone.org/onedrive/), odkazy server získává přes Microsoft Graph s tokenem z přihlášení rclone.
+rclone má pro OneDrive vlastní přihlašovací aplikaci, takže není potřeba nic registrovat u Microsoftu ani zadávat kartu.
+Přihlášení potřebuje **i právo zápisu**: videa, která tablet neumí přehrát, server převede a nahraje zpět (krok 7b).
 Ve OneDrivu si založte složky, např. `Maminka_tablet/Fotky` (podsložka = od koho fotka je: `Fotky/Honza/…` → na tabletu
 „Nová fotka · Honza“) a `Maminka_tablet/Videa` (i s podsložkami, např. pro seriál). rclone rozlišuje velká a malá písmena.
 
@@ -68,12 +71,12 @@ Ve OneDrivu si založte složky, např. `Maminka_tablet/Fotky` (podsložka = od 
    `sudo mkdir -p /etc/chytrolin/rclone && sudo chown www-data: /etc/chytrolin/rclone && sudo chmod 700 /etc/chytrolin/rclone`
 3. Na VPS spusťte průvodce jako www-data: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf config`
    - `n` (nový remote) → název `onedrive` → typ `onedrive` → `client_id` a `client_secret` prázdné (Enter) → region `global`
-   - *Edit advanced config?* `y` → u `access_scopes` zvolte **Read only access** (`Files.Read Files.Read.All Sites.Read.All offline_access`),
-     ostatní volby Enter
-   - *Use web browser to automatically authenticate?* `n` – rclone vypíše příkaz `rclone authorize "onedrive" …`
-4. Na svém počítači s prohlížečem (rclone pro Windows/Mac z https://rclone.org/downloads/ – stačí rozbalit) spusťte
-   **přesně ten vypsaný příkaz**, přihlaste se do Microsoftu a povolte přístup. Vypsaný token (blok mezi `--->` a `<---`)
-   vložte zpět na VPS do `config_token>`.
+   - *Edit advanced config?* `n`
+   - *Use web browser to automatically authenticate?* `n` – rclone čeká na token (`config_token>`)
+4. Na svém počítači s prohlížečem (rclone z https://rclone.org/downloads/ – stačí rozbalit) spusťte
+   `./rclone authorize "onedrive" --onedrive-access-scopes "Files.Read Files.ReadWrite Files.Read.All Files.ReadWrite.All offline_access"`,
+   přihlaste se do Microsoftu a povolte přístup. Vypsaný token (blok mezi `--->` a `<---`) vložte na VPS do `config_token>`.
+   (Rozsah bez SharePointu – rclone ho nabízí jako „Read and write access to all resources, without the ability to browse SharePoint sites“.)
 5. Dál na VPS: `OneDrive Personal or Business` → vyberte svůj disk → potvrďte `y` → `q`.
 6. Test: `sudo -u www-data rclone --config /etc/chytrolin/rclone/rclone.conf lsf onedrive:Maminka_tablet`
 7. `config.php`:
@@ -82,22 +85,27 @@ Ve OneDrivu si založte složky, např. `Maminka_tablet/Fotky` (podsložka = od 
    'RCLONE_VIDEO_REMOTE'  => 'onedrive:Maminka_tablet/Videa',
    'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
    ```
-8. Fotky: `sudo -u www-data php server/cron/photos_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
-   Velká složka se načítá po 200 fotkách na běh (dožene to cron). Fotky z prvního načtení se neukazují jako „nové“.
+8. Stejný rozsah zapište i do konfigurace (rclone ho používá při obnově tokenu) – pod řádek `[onedrive]`:
+   `access_scopes = Files.Read Files.ReadWrite Files.Read.All Files.ReadWrite.All offline_access`
+9. Fotky: `sudo -u www-data php server/cron/photos_sync.php` nebo admin → Fotky → *Synchronizovat teď*.
+   Fotky z prvního načtení se neukazují jako „nové“.
 
 Přihlášení se při každém běhu cronu samo obnoví; kdyby se nepoužilo déle než ~90 dní, vyprší – pak znovu kroky 3–5
-(u existujícího remote `e` = upravit). Soubor `rclone.conf` je tajný (přístup k OneDrivu) – nikdy do gitu.
+(u existujícího remote: `rclone config reconnect onedrive:` → `n` → token z kroku 4). Soubor `rclone.conf` je tajný (přístup k OneDrivu) – nikdy do gitu.
 
 ## 7b. Naše videa
-Tablet přehrává jen videa z našeho serveru. Cron je stáhne z OneDrivu (`RCLONE_VIDEO_REMOTE`, krok 7) a převede na MP4
-(H.264 + AAC stereo), protože MKV, dabing v AC3/DTS ani HEVC Android WebView spolehlivě nepřehraje. Převod jednoho
-45min dílu trvá podle CPU zhruba 10–45 minut (běží s nízkou prioritou), převedený díl má typicky 0,4–1 GB.
+Tablet hraje videa přímo z OneDrivu (`RCLONE_VIDEO_REMOTE`, krok 7). Android WebView ale spolehlivě přehraje jen MP4
+s obrazem H.264 a zvukem AAC – MKV, dabing v AC3/DTS ani HEVC ne. Cron proto u každého nového videa zjistí formát
+(ffprobe přečte jen kousek souboru přímo z OneDrivu). Vhodné video se hraje tak, jak je; ostatní se jednou převede
+(H.264 720p + AAC stereo, česká zvuková stopa má přednost) a MP4 se nahraje zpět na OneDrive do podsložky
+`_prevedeno_pro_tablet/`. Na serveru je video jen dočasně během převodu (potřeba volného místa ≈ 2× velikost videa).
+Převod 45min dílu trvá podle CPU zhruba 10–45 minut (běží s nízkou prioritou). Kdo chce převod vynechat, nahraje rovnou MP4
+(H.264 + AAC), např. z HandBraku (předvolba *Fast 720p30*).
 1. `sudo apt install ffmpeg`
 2. Cron `video_sync.php` (krok 9). Ručně s výpisem: `sudo -u www-data php server/cron/video_sync.php -v`
-3. Stav, přejmenování dílů a smazání: admin → **Naše videa**.
+3. Stav, přejmenování dílů a skrytí: admin → **Naše videa**.
 
-Bez cloudu jde video nahrát rovnou na server do `server/storage/video-inbox/` (scp/SFTP, vlastník www-data);
-cron ho převede a originál ze schránky smaže. Smazání videa v cloudu ho smaže i z tabletu.
+Smazání videa na OneDrivu ho smaže i z tabletu (a smaže i jeho převedenou verzi).
 
 ## 8. SearXNG (hledání pro asistenta)
 ```bash
@@ -131,7 +139,7 @@ Tablety si novou verzi načtou samy do 5 minut, až budou v klidu. Hned: Admin �
 ## Zálohy
 ```bash
 mysqldump chytrolin | gzip > zaloha-$(date +%F).sql.gz
-tar czf storage-$(date +%F).tgz server/storage/recipes server/storage/photos
+tar czf storage-$(date +%F).tgz server/storage/recipes server/storage/backgrounds
 ```
 Plus `server/config.php`, `/etc/chytrolin/rclone/rclone.conf` a **podpisový keystore APK** (mimo server).
 

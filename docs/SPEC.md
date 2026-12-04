@@ -30,7 +30,7 @@ server/
   src/               # knihovny (db, auth, gemini, searx, rclone, weather, news, namedays…)
   cron/              # photos_sync, video_sync, weather, news, reminders
   sql/               # schema.sql + migrations/NNN_*.sql
-  storage/           # fotky, cache, logy (mimo git)
+  storage/           # cache, logy, recepty (mimo git)
   config.example.php
 android/             # Kotlin projekt
 docs/                # SPEC, DEPLOY, TABLET_SETUP
@@ -69,8 +69,9 @@ Chytrolín je umí přečíst. Bez odkazů ven (nikam se nenaviguje).
 ### Fotky
 Zdroj: Janova složka na OneDrivu (změna 12/2026 – Google Disk se service accountem dělal problémy, odstraněn).
 Cron `photos_sync.php` každých 15 min:
-- rclone (`lsjson -R`, `copyto`), přihlášení výchozí aplikací rclone s oprávněním jen ke čtení, `rclone.conf` mimo git a web,
-- stáhnout nové, otočit podle EXIF, zmenšit na max 1280×800 + náhled, HEIC → JPG (Imagick s libheif, jinak přeskočit a zalogovat),
+- seznam přes rclone (`lsjson -R`), přihlášení výchozí aplikací rclone (zápis jen kvůli převodu videí), `rclone.conf` mimo git a web,
+- na serveru se fotky neukládají (Janovo rozhodnutí 12/2026): jen seznam; tablet dostane dočasný odkaz na náhled
+  od OneDrivu (Graph `thumbnails`, c1280x800 / c480x300, OneDrive zvládne i HEIC),
 - od koho fotka je = název podsložky („Nová fotka · Honza“, jméno se neskloňuje),
 - soubory smazané na OneDrivu skrýt.
 Tablet: dlaždice s prolínáním + spořič obrazovky. U nové fotky popisek „Nová fotka · jméno“ (24 h).

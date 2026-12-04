@@ -12,8 +12,8 @@ Má i hlasového asistenta: na tabletu se rozpozná oslovení, dotaz se pošle n
 ## Co server dělat BUDE
 - Servírovat web pro 1 tablet a administraci pro 1–2 lidi.
 - Ukládat data do MariaDB: kalendář, recepty, nastavení, log asistenta.
-- Každých 15 minut přes cron stáhnout počasí, zprávy (RSS) a nové fotky ze složky na OneDrivu (rclone).
-- Zmenšovat fotky (PHP GD) a ukládat je na disk.
+- Každých 15 minut přes cron stáhnout počasí, zprávy (RSS) a seznam fotek a videí z OneDrivu (rclone).
+  Fotky a videa samotná zůstávají na OneDrivu, tablet si je stahuje přímo odtud (server mu dá dočasný odkaz).
 - Volat Google Gemini API, když se máma na něco zeptá (desítky dotazů denně).
 - Volitelně provozovat **SearXNG** v Dockeru pro hledání na internetu. Poslouchá jen na `127.0.0.1`.
 - Distribuovat aktualizace Android aplikace (soubor APK ~3 MB).
@@ -34,7 +34,6 @@ Má i hlasového asistenta: na tabletu se rozpozná oslovení, dotaz se pošle n
 | Webserver | LiteSpeed nebo Apache s povoleným `.htaccess` (`AllowOverride All`). Nginx jde také, pravidla z `.htaccess` je ale nutné přepsat ručně. |
 | PHP | **8.2 nebo novější** (PHP-FPM nebo LSAPI) + PHP CLI pro cron a skripty |
 | Rozšíření PHP | `pdo_mysql`, `curl`, `mbstring`, `gd`, `exif`, `openssl`, `simplexml` (php-xml), `session`, `fileinfo` |
-| Volitelně | `imagick` s podporou HEIC (libheif), aby šly fotky z iPhonu. Bez něj se HEIC fotky jen přeskočí. |
 | Databáze | MariaDB 10.5+ (nebo MySQL 8), 1 databáze + 1 uživatel |
 | Docker | Volitelně, jen pro SearXNG. Bez něj asistent funguje, jen neumí hledat na internetu. |
 | Nástroje | `git`, `curl`, `unzip`, `tar`, `sha256sum`, `cron` |
@@ -48,7 +47,7 @@ Zátěž je velmi malá (jedno zařízení).
 |---|---|
 | CPU | zanedbatelné, krátké špičky při zmenšování fotek; při převodu nového videa desítky minut plné vytížení 1–2 jader (s nízkou prioritou `nice`) |
 | RAM | PHP + MariaDB ~200 MB; SearXNG ~300–500 MB navíc |
-| Disk | aplikace ~70 MB (z toho model rozpoznávání řeči ~46 MB) + fotky ~0,4 MB/kus (1 000 fotek ≈ 400 MB). **Doporučeno 5 GB volných.** Naše videa navíc ~0,4–1 GB na 45min díl (při převodu dočasně i velikost originálu). |
+| Disk | aplikace ~70 MB (z toho model rozpoznávání řeči ~46 MB) (fotky a videa se na serveru neukládají). **Doporučeno 5 GB volných.** Naše videa navíc ~0,4–1 GB na 45min díl (při převodu dočasně i velikost originálu). |
 | Provoz | jednotky MB denně. Tablet se ptá serveru každých 30 s (malé JSON), zbytek po 5 minutách. |
 
 Aplikaci jde klidně dát na existující VPS vedle jiných webů.
@@ -77,7 +76,7 @@ memory_limit = 256M
 | `api.open-meteo.com` | počasí |
 | `ct24.ceskatelevize.cz`, `www.irozhlas.cz` | zprávy (RSS) |
 | `generativelanguage.googleapis.com` | Google Gemini (asistent) |
-| `login.microsoftonline.com`, `graph.microsoft.com` a úložiště OneDrivu (`*.1drv.com`, `*.sharepoint.com`) | OneDrive přes rclone (fotky, videa) |
+| `login.microsoftonline.com`, `graph.microsoft.com` a úložiště OneDrivu (`*.1drv.com`, `*.sharepoint.com`) | OneDrive: seznam, odkazy, převod videí (tablet se na úložiště OneDrivu připojuje taky, přímo) |
 | `github.com` | `git pull` při nasazení |
 | `registry.npmjs.org`, `alphacephei.com` | jednorázové stažení knihovny a modelu pro rozpoznávání řeči (ověřeno kontrolním součtem) |
 | vyhledávače (Google, Bing, DuckDuckGo…) | jen kontejner SearXNG |
@@ -85,16 +84,16 @@ memory_limit = 256M
 ## Tajné údaje a bezpečnost
 - Hesla a klíče jsou v `server/config.php` (není v gitu): heslo k DB, klíč Gemini, PIN pro servisní odchod z kiosku.
 - Přihlášení k OneDrivu (rclone): `/etc/chytrolin/rclone/rclone.conf` **mimo web root**, vlastník uživatel PHP, složka `700`, soubor `600` (rclone do něj zapisuje obnovený token).
-- `server/storage/` (fotky, cache, logy) a `server/public/apk/` musí být zapisovatelné pro uživatele PHP.
+- `server/storage/` (cache, logy, recepty, dočasný převod videí) a `server/public/apk/` musí být zapisovatelné pro uživatele PHP.
 - **Admin:** přihlášení heslem (bcrypt), CSRF ochrana, omezení počtu pokusů.
 - **Tablet:** tajný token zařízení.
 - **SearXNG** je vázaný na `127.0.0.1:8888`, zvenku nedostupný.
 - Logy aplikace: `server/storage/logs/app-RRRR-MM.log`.
 
 ## Data a soukromí
-- **Ukládá se:** kalendář, recepty, zmenšené rodinné fotky, textový log asistenta (30 dní), stav tabletu (baterie, verze).
+- **Ukládá se:** kalendář, recepty, seznam rodinných fotek a videí (soubory zůstávají na OneDrivu), textový log asistenta (30 dní), stav tabletu (baterie, verze).
 - **Google Gemini běží na free tieru**, takže Google může dotazy použít ke zlepšení služeb. Máma o tom ví. Placený tier to vypne, kdyby bylo potřeba.
-- Fotky se stahují **jen ke čtení** ze složky na OneDrivu (rclone s oprávněním jen ke čtení).
+- Fotky a videa zůstávají na OneDrivu. Server do něj zapisuje jen převedené verze videí (`_prevedeno_pro_tablet/`).
 
 ## Cron (uživatel PHP)
 ```cron
@@ -105,19 +104,19 @@ memory_limit = 256M
 
 ## Zálohy
 - Denně dump databáze (`mysqldump chytrolin`). Je malá, jednotky MB.
-- Adresáře `server/storage/recipes` a `server/storage/photos`. Fotky jsou zároveň na OneDrivu, takže jdou stáhnout znovu.
+- Adresář `server/storage/recipes`. Fotky a videa jsou jen na OneDrivu.
 - Soubor `server/config.php` a `/etc/chytrolin/rclone/rclone.conf`.
 
 ## Údržba
 - Aktualizace: `cd <repo> && ./server/deploy.sh` (git pull, kontrola PHP, migrace databáze). Tablet se obnoví sám.
-- Jinak bez pravidelné údržby. Kontrolovat volné místo kvůli fotkám a funkčnost cronu (admin → Fotky ukazuje poslední synchronizaci).
+- Jinak bez pravidelné údržby. Kontrolovat funkčnost cronu (admin → Fotky ukazuje poslední synchronizaci).
 
 ## Co potřebujeme od správce
 1. Vybrat VPS a **subdoménu**, nasměrovat DNS a zařídit HTTPS.
 2. PHP 8.2+ s rozšířeními výše, MariaDB s databází a uživatelem.
 3. Webový uživatel s přístupem ke git repozitáři (deploy klíč na GitHub, jen pro čtení).
 4. Cron (3 řádky výše).
-5. Volitelně Docker pro SearXNG a Imagick s HEIC.
+5. Volitelně Docker pro SearXNG.
 6. Předat Janovi: adresu, přístup k DB (nebo vyplnit `config.php` spolu s ním) a SSH pro `deploy.sh`.
 
 Podrobný postup instalace je v [`DEPLOY.md`](DEPLOY.md).

@@ -13,7 +13,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 1. **Základ** – hotovo: kalendář s připomínkami, počasí, svátky (zákon 245/2000 Sb.), jmeniny (366 dní), recepty, admin, offline režim.
 2. **Android obal** – hotovo: kiosk (lock task), start po zapnutí, mikrofon bez dotazu, heartbeat, tichá aktualizace APK. Sestaveno, lint bez chyb.
 3. **Chytrolín** – hotovo: oslovení offline (Vosk), dotazy přes Gemini s nástroji, potvrzování Ano/Ne (i hlasem), diktování receptu, recept z fotky, vařicí režim hlasem.
-4. **Fotky, zprávy, hledání** – hotovo: synchronizace z OneDrivu (rclone), dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
+4. **Fotky, zprávy, hledání** – hotovo: fotky přímo z OneDrivu (server drží jen seznam), dlaždice a spořič s fotkami, RSS ČT24 + iROZHLAS, SearXNG.
 5. **Nouze (ntfy)** – čeká na rozhodnutí.
 
 **Verze 3 (12/2026)** – nový vzhled a „mini televize“:
@@ -31,7 +31,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - **RSS**: `https://ct24.ceskatelevize.cz/rss`, `https://www.irozhlas.cz/rss/irozhlas`.
 - **Vosk**: `vosk-browser` 0.0.8 (Apache-2.0), model `vosk-model-small-cs-0.4-rhasspy` (MIT, 44 MB).
 - **Gemini**: Interactions API v1 (`generateContent` je už „legacy“), model `gemini-3.8-flash` (free tier, audio + obrázky, function calling).
-- **OneDrive**: přes rclone (`lsjson -R`, `copyto`), výchozí přihlašovací aplikace rclone, oprávnění jen ke čtení. Google Disk byl v 12/2026 odstraněn (problémy se service accountem).
+- **OneDrive**: seznam přes rclone (`lsjson -R`), odkazy ke stažení a náhledy přes Microsoft Graph (`@microsoft.graph.downloadUrl`, `thumbnails` c1280x800) s tokenem z rclone; výchozí přihlašovací aplikace rclone, právo zápisu jen kvůli převedeným videím. Google Disk byl v 12/2026 odstraněn (problémy se service accountem).
 - **SearXNG**: `/search?format=json` (formát nutno povolit v settings.yml).
 - **Android**: AGP 9.5.3, Gradle 9.9.3, compileSdk 36, targetSdk 35, minSdk 30.
 
@@ -60,11 +60,11 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
   Uložené jsou na serveru, takže přežijí restart tabletu; zmeškané (tablet byl vypnutý) zazvoní po zapnutí, nejvýš 12 h zpětně.
 - **Citlivost oslovení** (admin → Nastavení): potlačení šumu prohlížečem je ve výchozím stavu vypnuté – v testu se simulovanou
   vzdáleností (útlum, ozvěna, šum; syntetický hlas) zlepšilo zachycení z dálky. Dále jistota, zesílení mikrofonu a „stačí část oslovení“.
-- **Naše videa** (Videa → nahoře): vlastní videa ze složky na OneDrivu (rclone,
-  bez registrace aplikace u Microsoftu). Server je stáhne a ffmpegem převede
-  na MP4 H.264 720p + AAC stereo (MKV, AC3/DTS dabing ani HEVC WebView spolehlivě neumí; česká zvuková stopa má přednost).
-  Tablet je dostává jen z našeho serveru po 8MB kusech (HTTP Range), pamatuje si, kde máma skončila, „Velký obraz“ přes celý displej.
-  Chytrolín na „pusť To je vražda“ pustí rozkoukaný nebo první neviděný díl. Alternativa bez cloudu: soubor do `storage/video-inbox/`.
+- **Naše videa** (Videa → nahoře): vlastní videa ze složky na OneDrivu. Tablet je hraje přímo z OneDrivu (server dá jen
+  dočasný odkaz; když vyprší, přehrávač si vezme nový a pokračuje). Co WebView neumí (MKV, AC3/DTS dabing, HEVC), server
+  jednou převede na MP4 H.264 720p + AAC stereo (česká stopa má přednost) a nahraje zpět do `_prevedeno_pro_tablet/`.
+  Pamatuje si, kde máma skončila, „Velký obraz“ přes celý displej. Chytrolín na „pusť To je vražda“ pustí rozkoukaný
+  nebo první neviděný díl. Videa i fotky zůstávají jen na OneDrivu, server si drží jen seznam.
 
 ## Co musí dodat / udělat Jan
 - [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.

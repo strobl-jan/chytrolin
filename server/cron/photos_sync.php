@@ -19,8 +19,7 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
 }
 try {
     $s = photos_sync();
-    $msg = sprintf('Fotky: nové %d, smazané %d, přeskočené %d, chyby %d', $s['new'], $s['deleted'], $s['skipped'], count($s['errors']))
-        . ($s['remaining'] ? sprintf(', zbývá %d (další běh)', $s['remaining']) : '');
+    $msg = sprintf('Fotky: nové %d, smazané %d, chyby %d', $s['new'], $s['deleted'], count($s['errors']));
     echo $msg . "\n";
     if ($s['new'] || $s['deleted'] || $s['errors']) {
         app_log('info', $msg, $s['errors'] ? ['errors' => array_slice($s['errors'], 0, 5)] : []);
