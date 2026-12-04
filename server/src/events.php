@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 const ALL_DAY_REMIND_HOUR = 8;
 const MAX_REMIND_MINUTES = 7 * 24 * 60;
-const EVENT_SOURCES = ['admin', 'tablet', 'assistant'];
+const EVENT_SOURCES = ['admin', 'tablet', 'assistant', 'family'];
 
 /**
  * Ověří vstup z formuláře nebo API.
@@ -98,15 +98,16 @@ function event_validate(array $in): array
     return [$data, $errors];
 }
 
-function event_create(array $data, string $source): int
+/** $createdBy = jméno z rodiny, které událost přidalo z mobilu (jinak null). */
+function event_create(array $data, string $source, ?string $createdBy = null): int
 {
     $source = in_array($source, EVENT_SOURCES, true) ? $source : 'admin';
     $now = db_datetime(now());
     db_query(
-        'INSERT INTO events (title, note, starts_at, ends_at, all_day, recurrence, remind_minutes, source, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO events (title, note, starts_at, ends_at, all_day, recurrence, remind_minutes, source, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [$data['title'], $data['note'], $data['starts_at'], $data['ends_at'], $data['all_day'],
-         $data['recurrence'], $data['remind_minutes'], $source, $now, $now]
+         $data['recurrence'], $data['remind_minutes'], $source, $createdBy, $now, $now]
     );
     return (int) db()->lastInsertId();
 }
@@ -204,6 +205,7 @@ function event_occurrence(array $row, DateTimeImmutable $start, ?DateTimeImmutab
         'recurrence'      => $row['recurrence'],
         'remind_minutes'  => $row['remind_minutes'] === null ? null : (int) $row['remind_minutes'],
         'source'          => $row['source'],
+        'created_by'      => $row['created_by'] ?? null,
     ];
 }
 

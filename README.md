@@ -66,6 +66,10 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
   Pamatuje si, kde máma skončila, „Velký obraz“ přes celý displej. Chytrolín na „pusť To je vražda“ pustí rozkoukaný
   nebo první neviděný díl. Videa i fotky zůstávají jen na OneDrivu, server si drží jen seznam.
 
+- **Rodinná appka v mobilu** (`/rodina/`, PWA bez App Storu): hlasové zprávy a vzkazy pro mámu (tablet zazvoní,
+  „Jan ti posílá zprávu“, odesílatel vidí „✓ Slyšela“), mámin kalendář na dálku a nahrávání fotek do galerie
+  (rovnou na OneDrive). Účty v adminu → Rodina. Viz `docs/RODINA.md`.
+
 ## Co musí dodat / udělat Jan
 - [ ] Subdoména + HTTPS, document root `server/public`, PHP 8.2+ s rozšířeními (DEPLOY), MariaDB.
 - [ ] `server/config.php`: DB, `BASE_URL`, `KIOSK_EXIT_PIN`, `GEMINI_API_KEY`, `RCLONE_*`, `SEARXNG_URL`.
@@ -77,4 +81,5 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - [ ] Tablet: tovární reset, **bez Google účtu**, device owner, spárování, český hlas (TABLET_SETUP).
 - [ ] Data: narozeniny do kalendáře, recepty (ručně / z fotky / diktováním), fotky na OneDrive.
 - [ ] U mámy: doladit oslovení na `/wake-test.html` (10 dotazů z 3 m, falešné aktivace z TV).
+- [ ] Založit účty rodiny (admin → Rodina) a přidat appku na plochu telefonu (`docs/RODINA.md`).
 - [ ] Rozhodnout fázi 5 (nouze přes ntfy) a 4 sporné dny jmenin (6. 1., 28. 10., 2. 11., 7. 12.).

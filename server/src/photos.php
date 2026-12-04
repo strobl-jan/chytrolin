@@ -62,8 +62,8 @@ function photos_sync(): array
         $summary['new']++;
     }
 
-    // Smazané na OneDrivu → pryč i ze seznamu
-    foreach (db_all('SELECT id, source_id FROM photos') as $p) {
+    // Smazané na OneDrivu → pryč i ze seznamu (fotky nahrané z rodinné appky během běhu nechat)
+    foreach (db_all('SELECT id, source_id FROM photos WHERE synced_at < ?', [$now]) as $p) {
         if (!isset($seen[$p['source_id']])) {
             db_query('DELETE FROM photos WHERE id = ?', [$p['id']]);
             $summary['deleted']++;

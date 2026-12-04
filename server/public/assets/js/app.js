@@ -9,6 +9,7 @@ import { bridge } from './bridge.js';
 import { initKioskExit } from './kiosk.js';
 import { initAssistant, isActive as assistantActive, setAlarmDismiss } from './assistant.js';
 import { initAlerts, isRinging } from './alerts.js';
+import { initMessages, isActive as messageActive } from './messages.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -111,7 +112,7 @@ initIdle({
   config,
   isHome: () => currentName === 'home',
   goHome: () => go('home'),
-  isBlocked: () => reminderActive() || assistantActive() || isRinging(),
+  isBlocked: () => reminderActive() || assistantActive() || isRinging() || messageActive(),
   saver,
 });
 
@@ -123,6 +124,11 @@ initReminders({
 initAlerts({
   onRing: () => saver.hide(),
   setVoiceDismiss: (fn) => setAlarmDismiss(fn), // „vypni“ / „stop“ bez oslovení, jen během zvonění
+});
+
+initMessages({
+  onShow: () => saver.hide(),
+  isBusy: () => reminderActive() || isRinging() || assistantActive(),
 });
 
 // --------------------------------------------------------------- hlášení stavu a aktualizace
@@ -149,7 +155,7 @@ async function heartbeat() {
 }
 
 function maybeApplyUpdate() {
-  if (!pendingVersion || reminderActive() || assistantActive() || isRinging()) return;
+  if (!pendingVersion || reminderActive() || assistantActive() || isRinging() || messageActive()) return;
   const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
   if (calm) reloadApp(pendingVersion);
 }

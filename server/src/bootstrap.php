@@ -43,6 +43,8 @@ require_once __DIR__ . '/search.php';
 require_once __DIR__ . '/rclone.php';
 require_once __DIR__ . '/onedrive.php';
 require_once __DIR__ . '/photos.php';
+require_once __DIR__ . '/family.php';
+require_once __DIR__ . '/messages.php';
 require_once __DIR__ . '/radar.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/tts.php';

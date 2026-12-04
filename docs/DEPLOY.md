@@ -107,6 +107,11 @@ Převod 45min dílu trvá podle CPU zhruba 10–45 minut (běží s nízkou prio
 
 Smazání videa na OneDrivu ho smaže i z tabletu (a smaže i jeho převedenou verzi).
 
+## 7c. Rodinná appka v mobilu
+Adresa `https://…/rodina/`. Účty zakládá admin → **Rodina**. Podrobnosti v `docs/RODINA.md`.
+Nahrávání fotek z mobilu potřebuje v PHP `upload_max_filesize` aspoň 20M a `post_max_size` aspoň 25M
+(viz VPS_POZADAVKY). Hlasové zprávy se ukládají do `server/storage/messages/` (zapisovatelné pro uživatele PHP).
+
 ## 8. SearXNG (hledání pro asistenta)
 ```bash
 sudo mkdir -p /opt/searxng && sudo cp -r docs/searxng/* /opt/searxng/ && cd /opt/searxng

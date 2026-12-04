@@ -1,11 +1,12 @@
 <?php
 /**
- * GET ?id=N&size=full|thumb: přesměrování na zmenšenou fotku přímo na OneDrivu (spárovaný tablet nebo admin).
+ * GET ?id=N&size=full|thumb: přesměrování na zmenšenou fotku přímo na OneDrivu (tablet, admin, rodina s fotkami).
  * Server obrázek nestahuje ani neukládá; odkaz od Microsoftu platí jen pár minut.
  */
 declare(strict_types=1);
 require __DIR__ . '/../../src/bootstrap.php';
-if (!current_device() && !current_admin()) {
+$family = current_family();
+if (!current_device() && !current_admin() && !($family && $family['can_photos'])) {
     http_response_code(401);
     exit;
 }
