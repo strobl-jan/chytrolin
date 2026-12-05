@@ -11,13 +11,17 @@ Bez App Storu a bez Macu. Funguje na iPhonu i Androidu.
 
 ## Co umí (verze R1)
 - **Zprávy:** hlasová zpráva (ťuknout, namluvit, poslechnout si, poslat; nejvýš 3 min) nebo textový vzkaz.
-  Tablet zazvoní a ukáže „Jan ti posílá zprávu“ s tlačítkem *Přehrát*. Po přehrání nebo *Rozumím* se
-  v appce u zprávy ukáže „✓ Slyšela dnes v 14:05“. Když zrovna zvoní budík nebo je otevřená připomínka, zpráva počká.
+  Tablet zazvoní, Chytrolín řekne „Jan ti posílá hlasovou zprávu“ a hned ji sám přehraje (vzkaz přečte).
+  Okno zůstane otevřené s tlačítky *Přehrát znovu* a *Rozumím*. Po *Přehrát znovu* nebo *Rozumím* se
+  v appce u zprávy ukáže „✓ Slyšela dnes v 14:05“ (samotné automatické přehrání nestačí – máma nemusela být u tabletu).
+  Starší zprávy si máma najde na tabletu v *Rodina → Zprávy od rodiny* a může si je přehrát znovu. Když zrovna zvoní budík nebo je otevřená připomínka, zpráva počká.
 - **Kalendář:** události na 60 dní dopředu, přidání, úprava, smazání, připomínka, roční opakování.
   Tablet je uvidí do minuty. U události je vidět, kdo ji přidal.
 - **Fotky:** výběr jedné nebo víc fotek z telefonu. Server je hned pošle na OneDrive do `Fotky/<jméno>/`
   a zařadí je do galerie, takže je máma uvidí jako „Nová fotka · Jan“. Na serveru fotka zůstane jen
   na pár sekund. Smazat jde jen vlastní fotka (smaže se i z OneDrivu).
+  Na tabletu si je máma prohlíží v *Rodina → Fotky* (mřížka, ťuknutím na celou obrazovku, Předchozí/Další nebo
+  přejetí prstem); dál běží i ve spořiči.
 
 ## Soukromí a bezpečnost
 - Účty jsou oddělené od adminu (tabulka `family_users`, heslo přes `password_hash`).

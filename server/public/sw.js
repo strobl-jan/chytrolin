@@ -50,6 +50,8 @@ const SHELL_FILES = [
   '/assets/js/modules/radar.js',
   '/assets/js/modules/radio.js',
   '/assets/js/modules/videos.js',
+  '/assets/js/modules/family.js',
+  '/assets/js/messages.js',
 ];
 
 self.addEventListener('install', (event) => {

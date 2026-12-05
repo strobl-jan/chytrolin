@@ -22,6 +22,7 @@ import ideas from './modules/ideas.js';
 import radar from './modules/radar.js';
 import radio from './modules/radio.js';
 import videos from './modules/videos.js';
+import family from './modules/family.js';
 import { initSidebar } from './sidebar.js';
 
 const config = JSON.parse(document.getElementById('app-config').textContent);
@@ -53,6 +54,7 @@ const routes = {
   radar,
   radio,
   videos,
+  family,
 };
 
 let currentName = null;
