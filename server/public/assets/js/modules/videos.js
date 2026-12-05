@@ -39,12 +39,20 @@ export default {
 
     let library = [];
     let favorites = [];
+    let ytPositions = {};   // YouTube id → kde máma skončila (s)
+    let ytContinue = [];    // rozkoukaná videa z YouTube
     let searchEnabled = true;
 
-    const ytCards = (list) => list.map((v) => h('button', { type: 'button', class: 'card video-card', onclick: () => play(v) },
-      h('div', { class: 'thumb', style: { backgroundImage: `url("https://i.ytimg.com/vi/${v.id}/mqdefault.jpg")` } }),
-      h('div', { class: 'vt', text: v.title }),
-      v.channel || v.length ? h('div', { class: 'vc', text: [v.channel, v.length].filter(Boolean).join(' · ') }) : null));
+    const ytCards = (list) => list.map((v) => {
+      const pos = ytPositions[v.id] || 0;
+      const pct = pos && v.duration ? Math.min(100, (pos / v.duration) * 100) : 0;
+      return h('button', { type: 'button', class: 'card video-card', onclick: () => play(v) },
+        h('div', { class: 'thumb', style: { backgroundImage: `url("https://i.ytimg.com/vi/${v.id}/mqdefault.jpg")` } },
+          pct ? h('i', { class: 'progress', style: { width: `${pct}%` } }) : null),
+        h('div', { class: 'vt', text: v.title }),
+        pos ? h('div', { class: 'vc', text: `Pokračovat od ${clock(pos)}` })
+          : v.channel || v.length ? h('div', { class: 'vc', text: [v.channel, v.length].filter(Boolean).join(' · ') }) : null);
+    });
 
     const ownCards = (list) => list.map((v) => {
       const pct = v.duration && v.position ? Math.min(100, (v.position / v.duration) * 100) : 0;
@@ -61,10 +69,13 @@ export default {
     function showHome() {
       input.value = '';
       const parts = [];
+      // Rozkoukaná videa z YouTube nahoře (naše videa ukazují rozkoukání přímo na kartě)
+      const unfinished = ytContinue.filter((v) => ytPositions[v.id]);
+      if (unfinished.length) parts.push(sectionTitle('Rozkoukané'), ...ytCards(unfinished));
       if (library.length) {
         parts.push(sectionTitle('Naše videa'), ...ownCards(library));
-        if (favorites.length) parts.push(sectionTitle('Oblíbené z YouTube'));
       }
+      if (favorites.length && parts.length) parts.push(sectionTitle('Oblíbené z YouTube'));
       parts.push(...ytCards(favorites));
       if (!parts.length) parts.push(message(searchEnabled ? 'Napiš, co chceš pustit, nebo ťukni na téma.' : 'Videa zatím nejsou nastavená.'));
       setChildren(body, ...parts);
@@ -98,13 +109,73 @@ export default {
       player.setVideo(null);
     };
 
-    const youtubeFrame = (v) => h('iframe', {
-      src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`,
-      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
-      allowfullscreen: true,
-      referrerpolicy: 'strict-origin-when-cross-origin',
-      title: v.title,
-    });
+    // YouTube: pokračování od posledního místa (parametr start) a průběžné ukládání pozice.
+    // Pozici posílá přehrávač přes IFrame API (postMessage „infoDelivery“) – bez načítání skriptu z YouTube.
+    const YT_ORIGIN = 'https://www.youtube-nocookie.com';
+    const youtubeVideo = (v) => {
+      const resumeAt = ytPositions[v.id] || 0;
+      const frameFor = (start) => h('iframe', {
+        src: `${YT_ORIGIN}/embed/${encodeURIComponent(v.id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`
+          + `${start ? `&start=${start}` : ''}&origin=${encodeURIComponent(location.origin)}`,
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        allowfullscreen: true,
+        referrerpolicy: 'strict-origin-when-cross-origin',
+        title: v.title,
+      });
+      let iframe = frameFor(resumeAt > 10 ? Math.max(0, resumeAt - 3) : 0);
+      let current = resumeAt > 10 ? resumeAt : 0;
+      let duration = v.duration || null;
+      let ended = false;
+      let lastSaved = current;
+      const listen = () => iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN);
+      const attach = () => iframe.addEventListener('load', () => { listen(); setTimeout(listen, 1500); });
+      attach();
+      const onMsg = (e) => {
+        if (e.origin !== YT_ORIGIN || e.source !== iframe.contentWindow) return;
+        let d;
+        try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (err) { return; }
+        const info = d?.info;
+        if (!info || typeof info !== 'object') return;
+        if (typeof info.currentTime === 'number') current = info.currentTime;
+        if (typeof info.duration === 'number' && info.duration > 0) duration = info.duration;
+        if (info.playerState === 0) { ended = true; save(true); }
+        else if (info.playerState === 2) save(); // pauza
+      };
+      const save = (force = false) => {
+        const position = ended ? 0 : Math.floor(current);
+        if (!force && Math.abs(position - lastSaved) < 5) return;
+        lastSaved = position;
+        if (position > 10 && !ended) ytPositions[v.id] = position; else delete ytPositions[v.id];
+        if (!ytContinue.some((x) => x.id === v.id)) ytContinue.unshift({ id: v.id, title: v.title });
+        api.post('videos', { youtube: v.id, title: v.title, position, duration: duration ? Math.round(duration) : null, ended }).catch(() => {});
+      };
+      window.addEventListener('message', onMsg);
+      const timer = setInterval(() => save(), SAVE_EVERY_MS);
+      const onHide = () => { if (document.visibilityState === 'hidden') save(true); };
+      document.addEventListener('visibilitychange', onHide);
+
+      const note = h('div', { class: 'resume-note', hidden: true });
+      if (resumeAt > 10) {
+        setChildren(note, `Pokračuji od ${clock(resumeAt)}`,
+          button('Od začátku', () => {
+            const fresh = frameFor(0);
+            iframe.replaceWith(fresh);
+            iframe = fresh;
+            current = 0;
+            attach();
+            note.hidden = true;
+          }, { iconSize: 18 }));
+        note.hidden = false;
+        setTimeout(() => { note.hidden = true; }, 10000);
+      }
+      cleanupPlayer = () => {
+        save(true);
+        clearInterval(timer);
+        window.removeEventListener('message', onMsg);
+        document.removeEventListener('visibilitychange', onHide);
+      };
+      return [iframe, note];
+    };
 
     // Vlastní video: nativní přehrávač, pokračování od posledního místa, „velký obraz“ přes celý displej
     // (WebView v aplikaci neumí systémový fullscreen, proto vlastní režim).
@@ -157,6 +228,9 @@ export default {
         note.hidden = false;
       });
       const timer = setInterval(() => { if (!video.paused) save(); }, SAVE_EVERY_MS);
+      // Zhasnutí displeje / přepnutí aplikace – uložit hned, ať se pozice neztratí
+      const onHide = () => { if (document.visibilityState === 'hidden') { lastSaved = -99; save(); } };
+      document.addEventListener('visibilitychange', onHide);
 
       const bigBtn = button('Velký obraz', () => toggleBig(), { icon: 'expand', iconSize: 20 });
       const shrink = button('Zmenšit', () => toggleBig(false), { cls: 'theater-exit', icon: 'x', iconSize: 22 });
@@ -175,6 +249,7 @@ export default {
       cleanupPlayer = () => {
         save();
         clearInterval(timer);
+        document.removeEventListener('visibilitychange', onHide);
         window.removeEventListener('chytrolin:duck', onDuck);
         document.body.classList.remove('theater-on');
         video.pause();
@@ -189,7 +264,7 @@ export default {
       const controlsRow = h('div', { class: 'quick-row' },
         button('Zpět na výběr', closePlayer, { icon: 'arrow-left' }));
       const frame = h('div', { class: 'player-frame' });
-      if (v.local) frame.append(...localVideo(v, controlsRow)); else frame.append(youtubeFrame(v));
+      if (v.local) frame.append(...localVideo(v, controlsRow)); else frame.append(...youtubeVideo(v));
       controlsRow.append(h('div', { class: 'eyebrow', style: { alignSelf: 'center', color: 'var(--ink)' }, text: v.title }));
       playerEl = h('div', { class: 'player' }, frame, controlsRow);
       head.hidden = Boolean(v.local); form.hidden = true; quick.hidden = true; body.hidden = true;
@@ -213,6 +288,8 @@ export default {
     if (fav.status === 'fulfilled') {
       searchEnabled = fav.value.search_enabled;
       favorites = fav.value.favorites.map((f) => ({ id: f.youtube, title: f.title }));
+      ytPositions = { ...(fav.value.positions || {}) };
+      ytContinue = fav.value.continue || [];
     }
     if (!searchEnabled) { form.hidden = true; quick.hidden = true; }
     if (lib.status === 'rejected' && fav.status === 'rejected') setChildren(body, message(fav.reason.message, { error: true }));

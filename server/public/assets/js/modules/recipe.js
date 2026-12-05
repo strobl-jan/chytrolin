@@ -1,7 +1,7 @@
 // Detail receptu: suroviny vlevo, postup vpravo, tlačítko „Začít vařit“.
 
 import { api } from '../api.js';
-import { h, button, go, icon, topbar, scrollable, message } from '../ui.js';
+import { h, button, go, icon, topbar, scrollable, message, toast, setChildren } from '../ui.js';
 import { speak, stopSpeaking } from '../speech.js';
 
 const cache = new Map(); // sdílené s vařicím režimem
@@ -38,7 +38,8 @@ export default {
         ? h('ul', { class: 'ingredients' }, r.ingredients.map((i) => h('li', { text: i })))
         : h('div', { class: 'empty', text: 'Bez seznamu surovin.' })),
       h('div', { class: 'col-actions' },
-        button('Přečíst suroviny', () => speak(`Suroviny: ${r.ingredients.join(', ')}.`), { icon: 'speaker' })),
+        button('Přečíst', () => speak(`Suroviny: ${r.ingredients.join(', ')}.`), { icon: 'speaker' }),
+        r.ingredients.length ? button('Na nákup', () => pickToShopping(root, r.ingredients), { icon: 'list' }) : null),
     );
 
     const main = h('section', { class: 'card recipe-col' },
@@ -53,3 +54,32 @@ export default {
     return () => stopSpeaking();
   },
 };
+
+/** Výběr surovin na nákupní seznam (předvybrané všechny, co doma nemáš, odškrtneš). */
+function pickToShopping(root, ingredients) {
+  const chosen = new Set(ingredients.map((_, i) => i));
+  const list = h('div', { class: 'pick-list' });
+  const draw = () => setChildren(list, ingredients.map((text, i) => h('button', {
+    type: 'button', class: `shop-item${chosen.has(i) ? '' : ' off'}`,
+    onclick: () => { if (chosen.has(i)) chosen.delete(i); else chosen.add(i); draw(); },
+  }, h('span', { class: 'shop-check' }, chosen.has(i) ? icon('check', { size: 26 }) : null), h('span', { class: 'shop-text', text }))));
+  draw();
+  const close = () => overlay.remove();
+  const overlay = h('div', { class: 'overlay' },
+    h('div', { class: 'dialog pick-dialog', role: 'dialog' },
+      h('div', { class: 'title', text: 'Co přidat na nákup?' }),
+      h('div', { class: 'muted', text: 'Odškrtni, co doma máš.' }),
+      scrollable(list),
+      h('div', { class: 'actions' },
+        button('Zrušit', close, { icon: 'x' }),
+        button('Přidat na nákup', async () => {
+          const items = ingredients.filter((_, i) => chosen.has(i));
+          close();
+          if (!items.length) return;
+          try {
+            await api.post('shopping', { add: items });
+            toast('Přidáno na nákupní seznam');
+          } catch (e) { toast(e.message); }
+        }, { cls: 'primary', icon: 'plus' }))));
+  root.append(overlay);
+}

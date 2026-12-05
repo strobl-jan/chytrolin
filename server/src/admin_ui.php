@@ -25,6 +25,7 @@ function admin_header(string $title, ?array $admin = null): void
         'photos.php'     => 'Fotky',
         'library.php'    => 'Naše videa',
         'family.php'     => 'Rodina',
+        'facts.php'      => 'Zajímavosti',
         'devices.php'    => 'Zařízení',
         'apk.php'        => 'Aplikace',
         'assistant.php'  => 'Asistent',

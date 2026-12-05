@@ -114,3 +114,34 @@ function youtube_id(string $url): ?string
     }
     return null;
 }
+
+/** Kde máma skončila u videa z YouTube (0 = od začátku). */
+function youtube_position(string $id): int
+{
+    $row = db_one('SELECT position_s FROM youtube_positions WHERE youtube_id = ?', [$id]);
+    return $row ? (int) $row['position_s'] : 0;
+}
+
+function youtube_save_position(string $id, string $title, int $position, ?int $duration, bool $ended): void
+{
+    if (!preg_match('/^[A-Za-z0-9_-]{6,20}$/', $id)) {
+        return;
+    }
+    // Dokoukané (nebo skoro) → příště od začátku
+    if ($ended || ($duration && $position > $duration - 30)) {
+        $position = 0;
+    }
+    db_query('INSERT INTO youtube_positions (youtube_id, title, position_s, duration_s, updated_at) VALUES (?, ?, ?, ?, ?)
+              ON DUPLICATE KEY UPDATE title = VALUES(title), position_s = VALUES(position_s),
+                                      duration_s = COALESCE(VALUES(duration_s), duration_s), updated_at = VALUES(updated_at)',
+        [$id, mb_substr($title, 0, 200), max(0, $position), $duration ?: null, db_datetime(now())]);
+}
+
+/** Rozkoukaná videa z YouTube (posledních 30 dní), nejnovější první. */
+function youtube_in_progress(int $limit = 8): array
+{
+    $rows = db_all('SELECT * FROM youtube_positions WHERE position_s > 10 AND updated_at > ? ORDER BY updated_at DESC LIMIT ' . (int) $limit,
+        [db_datetime(now()->modify('-30 days'))]);
+    return array_map(static fn ($r) => ['id' => $r['youtube_id'], 'title' => $r['title'], 'position' => (int) $r['position_s'],
+        'duration' => $r['duration_s'] === null ? null : (int) $r['duration_s']], $rows);
+}

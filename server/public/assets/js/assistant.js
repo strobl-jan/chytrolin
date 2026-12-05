@@ -289,6 +289,7 @@ function runActions(actions) {
     else if (a.type === 'stop_media') player.stop();
     else if (a.type === 'video') { player.requestVideo(a.video); go('videos'); }
     else if (a.type === 'alerts') window.dispatchEvent(new CustomEvent('chytrolin:alerts')); // odpočet se hned ukáže v menu
+    else if (a.type === 'shopping') window.dispatchEvent(new CustomEvent('chytrolin:shopping'));
   }
 }
 

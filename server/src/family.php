@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 const FAMILY_COOKIE = 'chytrolin_family';
 const FAMILY_SESSION_DAYS = 180;
-const FAMILY_PERMISSIONS = ['can_calendar' => 'Kalendář', 'can_photos' => 'Fotky', 'can_messages' => 'Zprávy'];
+/** Co smí člen rodiny (sloupce family_users). notify_tablet = dostává upozornění, když je s tabletem něco v nepořádku. */
+const FAMILY_PERMISSIONS = ['can_calendar' => 'Kalendář', 'can_photos' => 'Fotky', 'can_messages' => 'Zprávy',
+    'can_shopping' => 'Nákup', 'notify_tablet' => 'Hlídání tabletu (upozornění)'];
 
 function family_cookie(string $value, int $expires): void
 {
@@ -55,7 +57,8 @@ function current_family(): ?array
     if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
         return $cache = null;
     }
-    $row = db_one('SELECT s.id AS session_id, s.last_seen_at, u.id, u.name, u.username, u.can_calendar, u.can_photos, u.can_messages
+    $row = db_one('SELECT s.id AS session_id, s.last_seen_at, u.id, u.name, u.username, u.can_calendar, u.can_photos, u.can_messages,
+                          u.can_shopping, u.notify_tablet
                    FROM family_sessions s JOIN family_users u ON u.id = s.user_id
                    WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1', [hash('sha256', $token), db_datetime(now())]);
     if (!$row) {
@@ -104,7 +107,10 @@ function family_public(array $u): array
             'calendar' => (bool) $u['can_calendar'],
             'photos' => (bool) $u['can_photos'] && photos_remote() !== '',
             'messages' => (bool) $u['can_messages'],
+            'shopping' => (bool) $u['can_shopping'],
         ],
+        'notify_tablet' => (bool) $u['notify_tablet'],
+        'mom' => mom_name(),
     ];
 }
 
@@ -113,4 +119,10 @@ function family_folder_name(string $name): string
 {
     $n = trim(preg_replace('/[\\\\\/:*?"<>|#%\x00-\x1f]+/u', ' ', $name));
     return mb_substr($n !== '' ? $n : 'Rodina', 0, 60);
+}
+
+/** Jak se máma ukáže rodině („Máma ti poslala odpověď“). Nastavuje se v configu (MOM_NAME). */
+function mom_name(): string
+{
+    return (string) config('MOM_NAME', 'Máma');
 }

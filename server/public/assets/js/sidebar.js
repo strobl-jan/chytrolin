@@ -10,6 +10,7 @@ export const NAV = [
   { route: 'home', label: 'Domů', icon: 'home' },
   { route: 'calendar', label: 'Kalendář', icon: 'calendar', also: ['event-new'] },
   { route: 'family', label: 'Rodina', icon: 'users' },
+  { route: 'shopping', label: 'Nákup', icon: 'list' },
   { route: 'weather', label: 'Počasí', icon: 'weather' },
   { route: 'radar', label: 'Radar', icon: 'radar' },
   { route: 'ideas', label: 'Co uvařit', icon: 'ideas' },

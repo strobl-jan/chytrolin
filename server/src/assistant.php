@@ -12,7 +12,7 @@ const ASSISTANT_PENDING_TTL = 300;           // s – na potvrzení je 5 minut
 const ASSISTANT_LOG_RETENTION_DAYS = 30;
 const ASSISTANT_HISTORY_SECONDS = 300;       // navázání na předchozí výměny (konverzace)
 const ASSISTANT_HISTORY_TURNS = 6;
-const ASSISTANT_MODULES = ['home', 'weather', 'radar', 'calendar', 'ideas', 'recipes', 'news', 'radio', 'videos'];
+const ASSISTANT_MODULES = ['home', 'weather', 'radar', 'calendar', 'ideas', 'recipes', 'news', 'radio', 'videos', 'shopping', 'family'];
 const CONFIRM_TOOLS = ['add_event', 'delete_event', 'save_recipe_draft'];
 
 function assistant_system_prompt(): string
@@ -41,7 +41,10 @@ Pravidla:
   Schůzky a události na konkrétní den (doktor, narozeniny) patří do kalendáře přes add_event.
 - „Co mám uvařit?“ → suggest_meal_ideas (nápady z domácí databáze, ne recepty). Vyber z nich 2–3 a řekni je lidsky; seznam se ukáže na displeji.
 - Hudba a rádio → play_radio, ztišit / vypnout → stop_media. Video, seriál, pořad, písnička → play_video (nejdřív naše videa, pak YouTube); do query dej název co nejpřesněji.
-- Otevřít část aplikace (počasí, radar, kalendář, nápady, recepty, zprávy, rádio, videa) → open_module. Na „bude pršet?“ se hodí i radar.
+- Nákupní seznam: „přidej na nákup…“, „kup mléko“, „dojde mi máslo“ → add_shopping HNED bez potvrzování (každou věc zvlášť).
+  „Co mám na nákupu?“ → list_shopping. „Mléko už mám / koupila jsem…“ → shopping_bought. Seznam vidí i rodina v mobilu.
+- „Řekni mi zajímavost / něco zajímavého / poučku“ → get_fact a přečti ji vlastními slovy, klidně s krátkým komentářem.
+- Otevřít část aplikace (počasí, radar, kalendář, nápady, recepty, zprávy, rádio, videa, nákup, rodina = fotky a zprávy od rodiny) → open_module. Na „bude pršet?“ se hodí i radar.
 - Na zdraví, léky a peníze odpovídej opatrně a doporuč zeptat se lékaře nebo rodiny.
 - Pokud konverzace skončila (poděkování, „to je vše“), odpověz krátce a na konec řádku ODPOVĚĎ připiš značku [KONEC].
 
@@ -128,6 +131,20 @@ function assistant_tools(): array
                 'alert_id' => ['type' => 'integer'],
                 'all' => ['type' => 'boolean'],
             ]]],
+        ['type' => 'function', 'name' => 'add_shopping',
+            'description' => 'Přidá věci na společný nákupní seznam (vidí ho i rodina v mobilu). Hned, bez potvrzení.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'items' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Každá věc zvlášť, krátce („mléko“, „2 kg mouky“)'],
+            ], 'required' => ['items']]],
+        ['type' => 'function', 'name' => 'list_shopping',
+            'description' => 'Co je na nákupním seznamu (ještě nekoupené).',
+            'parameters' => ['type' => 'object', 'properties' => new stdClass()]],
+        ['type' => 'function', 'name' => 'shopping_bought',
+            'description' => 'Odškrtne věc z nákupního seznamu (koupeno / už mám).',
+            'parameters' => ['type' => 'object', 'properties' => ['item' => ['type' => 'string']], 'required' => ['item']]],
+        ['type' => 'function', 'name' => 'get_fact',
+            'description' => 'Náhodná zajímavost nebo poučka z domácí databáze (příroda, Česko, zvířata, svět, jídlo, historie, staré seriály…).',
+            'parameters' => ['type' => 'object', 'properties' => ['category' => ['type' => 'string', 'description' => 'Volitelně téma: ' . implode(', ', array_keys(FACT_CATEGORIES))]]]],
         ['type' => 'function', 'name' => 'open_module',
             'description' => 'Otevře část aplikace na displeji.',
             'parameters' => ['type' => 'object', 'properties' => [
@@ -288,6 +305,26 @@ function assistant_run_tool(string $name, array $args, array $device): array
             return alert_dismiss((int) ($args['alert_id'] ?? 0))
                 ? [['status' => 'zrušeno'], ['type' => 'alerts']]
                 : [['error' => 'Upozornění s tímto id není aktivní'], null];
+
+        case 'add_shopping':
+            try {
+                $added = shopping_add(array_slice((array) ($args['items'] ?? []), 0, 30), null);
+            } catch (InvalidArgumentException $e) {
+                return [['error' => $e->getMessage()], null];
+            }
+            return [['status' => $added ? 'přidáno' : 'už na seznamu bylo', 'added' => $added,
+                'list' => array_column(array_filter(shopping_list(), static fn ($i) => !$i['done']), 'text')], ['type' => 'shopping']];
+
+        case 'list_shopping':
+            return [['items' => array_column(array_filter(shopping_list(), static fn ($i) => !$i['done']), 'text')], null];
+
+        case 'shopping_bought':
+            $done = shopping_done_by_text((string) ($args['item'] ?? ''), mom_name());
+            return $done ? [['status' => 'odškrtnuto', 'item' => $done], ['type' => 'shopping']] : [['error' => 'Tohle na seznamu není'], null];
+
+        case 'get_fact':
+            $fact = fact_random(isset($args['category']) ? (string) $args['category'] : null);
+            return [$fact ? ['fact' => $fact['text'], 'category' => $fact['category_label']] : ['error' => 'Zajímavosti zatím nejsou'], null];
 
         case 'open_module':
             $module = (string) ($args['module'] ?? '');

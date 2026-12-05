@@ -10,6 +10,7 @@ import { initKioskExit } from './kiosk.js';
 import { initAssistant, isActive as assistantActive, setAlarmDismiss } from './assistant.js';
 import { initAlerts, isRinging } from './alerts.js';
 import { initMessages, isActive as messageActive } from './messages.js';
+import { initMorning, isActive as morningActive } from './morning.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -23,6 +24,7 @@ import radar from './modules/radar.js';
 import radio from './modules/radio.js';
 import videos from './modules/videos.js';
 import family from './modules/family.js';
+import shopping from './modules/shopping.js';
 import { initSidebar } from './sidebar.js';
 
 const config = JSON.parse(document.getElementById('app-config').textContent);
@@ -55,6 +57,7 @@ const routes = {
   radio,
   videos,
   family,
+  shopping,
 };
 
 let currentName = null;
@@ -114,7 +117,7 @@ initIdle({
   config,
   isHome: () => currentName === 'home',
   goHome: () => go('home'),
-  isBlocked: () => reminderActive() || assistantActive() || isRinging() || messageActive(),
+  isBlocked: () => reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive(),
   saver,
 });
 
@@ -130,7 +133,12 @@ initAlerts({
 
 initMessages({
   onShow: () => saver.hide(),
-  isBusy: () => reminderActive() || isRinging() || assistantActive(),
+  isBusy: () => reminderActive() || isRinging() || assistantActive() || morningActive(),
+});
+
+initMorning({
+  onShow: () => saver.hide(),
+  isBusy: () => reminderActive() || isRinging() || assistantActive() || messageActive(),
 });
 
 // --------------------------------------------------------------- hlášení stavu a aktualizace
@@ -157,7 +165,7 @@ async function heartbeat() {
 }
 
 function maybeApplyUpdate() {
-  if (!pendingVersion || reminderActive() || assistantActive() || isRinging() || messageActive()) return;
+  if (!pendingVersion || reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive()) return;
   const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
   if (calm) reloadApp(pendingVersion);
 }

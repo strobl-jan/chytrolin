@@ -28,13 +28,16 @@ if (request_method() === 'POST') {
             $errors['username'] = 'Tohle přihlašovací jméno už existuje.';
         }
         if (!$errors) {
-            db_query('INSERT INTO family_users (name, username, password_hash, can_calendar, can_photos, can_messages, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            $cols = implode(', ', array_keys(FAMILY_PERMISSIONS));
+            $marks = implode(', ', array_fill(0, count(FAMILY_PERMISSIONS), '?'));
+            db_query("INSERT INTO family_users (name, username, password_hash, $cols, created_at) VALUES (?, ?, ?, $marks, ?)",
                 [$name, $username, password_hash((string) $_POST['password'], PASSWORD_DEFAULT), ...$perms(), db_datetime(now())]);
             flash('ok', "Účet „{$name}“ je založený. Pošlete mu adresu " . family_app_url() . ' a přihlašovací údaje.');
             redirect('/admin/family.php');
         }
     } elseif ($do === 'perms') {
-        db_query('UPDATE family_users SET can_calendar = ?, can_photos = ?, can_messages = ?, active = ? WHERE id = ?',
+        $set = implode(' = ?, ', array_keys(FAMILY_PERMISSIONS)) . ' = ?';
+        db_query("UPDATE family_users SET $set, active = ? WHERE id = ?",
             [...$perms(), isset($_POST['active']) ? 1 : 0, $id]);
         if (!isset($_POST['active'])) {
             db_query('DELETE FROM family_sessions WHERE user_id = ?', [$id]);
@@ -111,7 +114,7 @@ admin_header('Rodina', $admin);
   <input type="password" id="password" name="password" minlength="8" required autocomplete="new-password">
   <label>Smí</label>
   <?php foreach (FAMILY_PERMISSIONS as $k => $label): ?>
-    <label class="check"><input type="checkbox" name="<?= $k ?>" checked> <?= e($label) ?></label>
+    <label class="check"><input type="checkbox" name="<?= $k ?>"<?= $k === 'notify_tablet' ? '' : ' checked' ?>> <?= e($label) ?></label>
   <?php endforeach; ?>
   <div class="form-actions"><button class="btn" type="submit">Založit účet</button></div>
 </form>

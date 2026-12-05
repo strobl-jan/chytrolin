@@ -24,6 +24,7 @@ json_out([
     'today'    => day_info($today),
     'tomorrow' => day_info($tomorrow),
     'weather'  => $weather,
+    'fact'     => fact_of_day(),
     'events'   => [
         'today'    => events_on($today),
         'tomorrow' => events_on($tomorrow),

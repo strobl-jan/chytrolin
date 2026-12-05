@@ -5,6 +5,7 @@
 
 import { api } from '../api.js';
 import { h, go, icon, czDayLong, hhmm, weatherIcon, capitalize, setChildren, plural, temp, button } from '../ui.js';
+import { speak } from '../speech.js';
 import * as saver from './screensaver.js';
 import { openTimerDialog } from '../alerts.js';
 
@@ -42,6 +43,14 @@ export default {
 
     const photoFrame = h('div', { class: 'photo-frame', role: 'button', 'aria-label': 'Rodinné fotky přes celou obrazovku', onclick: () => saver.show('day') });
 
+    // Zajímavost dne přes horní okraj fotek – ťuknutí ji přečte nahlas
+    const factText = h('div', { class: 'fact-text' });
+    const factLabel = h('div', { class: 'fact-label' });
+    const factBox = h('div', { class: 'fact-strip', hidden: true, role: 'button', 'aria-label': 'Přečíst zajímavost dne',
+      onclick: (e) => { e.stopPropagation(); if (factText.textContent) speak(factText.textContent); } },
+      icon('sparkle', { size: 24 }), h('div', { class: 'fact-body' }, factLabel, factText), icon('speaker', { size: 24 }));
+    photoFrame.append(factBox);
+
     root.append(h('div', { class: 'home' }, clock, weatherCard, eventsCard, ideaCard, photoFrame));
 
     const slides = startPhotoFrame(photoFrame);
@@ -75,6 +84,8 @@ export default {
         const data = await api.get('home');
         renderDay(data, namesEl, holidayEl);
         renderWeather(data.weather, weatherCard);
+        factBox.hidden = !data.fact;
+        if (data.fact) { factLabel.textContent = `Zajímavost dne · ${data.fact.category_label}`; factText.textContent = data.fact.text; }
         todayEvents = data.events.today;
         tomorrowEvents = data.events.tomorrow;
         renderEvents(todayEvents, tomorrowEvents, eventsCard);
