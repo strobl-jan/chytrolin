@@ -23,18 +23,30 @@ Bez App Storu a bez Macu. Funguje na iPhonu i Androidu.
   Na tabletu si je máma prohlíží v *Rodina → Fotky* (mřížka, ťuknutím na celou obrazovku, Předchozí/Další nebo
   přejetí prstem); dál běží i ve spořiči.
 
+- **Odpověď mámy:** u zprávy na tabletu *Odpovědět* → rychlá odpověď jedním ťuknutím („Děkuju!“,
+  „Zavolej mi, prosím“…) nebo namluvená odpověď (nahrává se jen po ťuknutí na *Nahrát odpověď*, odejde až po *Poslat*).
+  Odpovědi z tabletu (WebM) server převede ffmpegem na M4A, aby šly přehrát na iPhonu. V appce „Máma odpověděla“.
+- **Srdíčko u fotky:** v galerii na tabletu *Líbí se mi*. Kdo fotku poslal, dostane upozornění a v appce vidí ❤.
+- **Nákupní seznam:** společný – máma přidává na tabletu, hlasem („Chytrolíne, přidej na nákup mléko“)
+  nebo z receptu (*Na nákup*), rodina v appce vidí, přidává a odškrtává.
+- **Upozornění do mobilu** (zvoneček vpravo nahoře): máma odpověděla, dala srdíčko fotce;
+  s oprávněním *Hlídání tabletu* i „tablet se 30 min neozývá“ (v noci se čeká do rána), „zase online“,
+  „baterie pod 15 % a nenabíjí se“. Na iPhonu jen v appce přidané na plochu (iOS 16.4+).
+  V hlavičce appky je u *Hlídání tabletu* vidět stav tabletu (online, baterie).
+
 ## Soukromí a bezpečnost
 - Účty jsou oddělené od adminu (tabulka `family_users`, heslo přes `password_hash`).
 - Přihlášení je náhodný token v cookie (HttpOnly, Secure, SameSite=Lax). V DB je jen jeho sha256.
   Zápisy vyžadují hlavičku `X-Chytrolin` (ochrana proti CSRF). Pokusy o přihlášení mají stejné omezení jako admin.
-- Oprávnění (*Kalendář*, *Fotky*, *Zprávy*) nastavuje Jan u každého účtu. *Odhlásit všude* a změna hesla
+- Oprávnění (*Kalendář*, *Fotky*, *Zprávy*, *Nákup*, *Hlídání tabletu*) nastavuje Jan u každého účtu. *Odhlásit všude* a změna hesla
   zruší všechna přihlášení.
 - Hlasové zprávy leží na serveru v `storage/messages/` (malé, soukromé) a po 60 dnech se samy smažou.
-- Mikrofon v telefonu nahrává jen po ťuknutí na tlačítko. Na tabletu se nic nenahrává.
+- Mikrofon v telefonu nahrává jen po ťuknutí na tlačítko. Na tabletu se odpověď nahrává jen po ťuknutí
+  na *Nahrát odpověď* (poslech oslovení se mezitím vypne) a odejde až po *Poslat*.
+- Upozornění: Web Push s VAPID a šifrováním obsahu (RFC 8291) přímo z PHP, bez cizí služby kromě push serveru
+  prohlížeče (Apple / Google). Klíč VAPID se vytvoří sám v `storage/vapid.pem` (jde přesunout přes `VAPID_KEY_FILE`).
+  Server posílá jen na známé push služby (Apple, Google, Mozilla, Microsoft).
 
-## Plán dál (R2, po Vánocích)
-- **Odpověď od mámy:** na tabletu *Odpovědět* → namluví odpověď (nahrává se jen po ťuknutí).
-- **Notifikace do telefonu** (Web Push, VAPID; na iPhonu od iOS 16.4 pro appku přidanou na plochu):
-  máma odpověděla, tablet je dlouho offline, slabá baterie.
-- **Nouzové „pomoc“** (dřív fáze 5 přes ntfy) jako notifikace rodině.
-- Stav tabletu v appce (baterie, kdy byl naposledy online).
+## Plán dál (po Vánocích)
+- **Nouzové „pomoc“** jako upozornění rodině.
+- **Videohovory** (vlastní WebRTC + coturn na VPS).

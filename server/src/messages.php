@@ -4,6 +4,9 @@
  * Tablet se ptá každých 20 s, novou zprávu ukáže přes celou obrazovku se zvukem; po přehrání / „Rozumím“
  * se zpráva označí jako slyšená a odesílatel to vidí v appce.
  * Hlasové zprávy jsou na serveru (malé, soukromé) a po MESSAGES_KEEP_DAYS dnech se samy smažou.
+ *
+ * Máma může odpovědět (from_mom = 1, user_id = komu): namluvit odpověď nebo ťuknout na rychlou odpověď.
+ * Nahrávky z tabletu (WebM/Opus) se převádějí na M4A (AAC), aby šly přehrát i na iPhonu.
  */
 declare(strict_types=1);
 
@@ -11,6 +14,7 @@ const MESSAGES_KEEP_DAYS = 60;
 const MESSAGE_MAX_BYTES = 8 * 1024 * 1024;   // ~3 minuty i v horší kvalitě
 const MESSAGE_MAX_SECONDS = 180;
 const MESSAGE_TEXT_MAX = 1000;
+const MESSAGE_QUICK_REPLIES = ['Děkuju!', 'Mám radost', 'Zavolej mi, prosím', 'Jsem v pořádku', 'Ozvu se později'];
 const MESSAGE_AUDIO_TYPES = ['audio/mp4' => 'm4a', 'video/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/aac' => 'aac',
     'audio/webm' => 'webm', 'video/webm' => 'webm', 'audio/ogg' => 'ogg', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav'];
 
@@ -21,9 +25,13 @@ function message_dir(): string
 
 function message_public(array $m, bool $forSender = false): array
 {
+    $fromMom = !empty($m['from_mom']);
     $out = [
         'id' => (int) $m['id'],
-        'from' => $m['sender_name'],
+        'from_mom' => $fromMom,
+        'from' => $fromMom ? mom_name() : $m['sender_name'],
+        'to' => $fromMom ? family_user_name((int) $m['user_id']) : null,
+        'reply_to' => isset($m['reply_to']) ? (int) $m['reply_to'] : null,
         'kind' => $m['kind'],
         'text' => $m['text'],
         'duration' => $m['duration_s'] === null ? null : (int) $m['duration_s'],
@@ -65,8 +73,12 @@ function message_add_text(array $user, string $text): int
     return (int) db()->lastInsertId();
 }
 
-/** Uloží nahranou hlasovou zprávu (pole z $_FILES). Volitelný text = popisek. */
-function message_add_voice(array $user, array $upload, ?string $text, ?int $duration): int
+/**
+ * Uloží nahrávku (pole z $_FILES) do storage/messages. Co není M4A/MP3, převede ffmpegem na M4A (AAC),
+ * aby šla přehrát všude (Safari na iPhonu WebM neumí spolehlivě). Bez ffmpegu zůstane původní formát.
+ * @return array{0: string, 1: string} [soubor, MIME pro přehrávání]
+ */
+function message_store_audio(array $upload): array
 {
     if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name'])) {
         throw new InvalidArgumentException('Nahrávka nedorazila celá, zkus to znovu.');
@@ -79,12 +91,31 @@ function message_add_voice(array $user, array $upload, ?string $text, ?int $dura
     if (!$ext) {
         throw new InvalidArgumentException("Tohle není zvuková nahrávka ($mime).");
     }
-    $file = bin2hex(random_bytes(12)) . '.' . $ext;
+    $base = bin2hex(random_bytes(12));
+    $file = $base . '.' . $ext;
     if (!move_uploaded_file($upload['tmp_name'], message_dir() . '/' . $file)) {
         throw new RuntimeException('Nahrávku se nepodařilo uložit.');
     }
+    if (!in_array($ext, ['m4a', 'mp3'], true)) {
+        $converted = $base . '.m4a';
+        $cmd = escapeshellarg(ffmpeg_bin()) . ' -nostdin -hide_banner -loglevel error -y -i ' . escapeshellarg(message_dir() . '/' . $file)
+            . ' -vn -ac 1 -c:a aac -b:a 64k -movflags +faststart ' . escapeshellarg(message_dir() . '/' . $converted) . ' 2>&1';
+        exec('timeout 60 ' . $cmd, $out, $code);
+        if ($code === 0 && is_file(message_dir() . '/' . $converted) && filesize(message_dir() . '/' . $converted) > 0) {
+            @unlink(message_dir() . '/' . $file);
+            return [$converted, 'audio/mp4'];
+        }
+        @unlink(message_dir() . '/' . $converted);
+        app_log('warning', 'Zprávy: převod nahrávky na M4A selhal', ['out' => implode(' ', array_slice($out, 0, 3))]);
+    }
+    return [$file, ['m4a' => 'audio/mp4', 'webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'mp3' => 'audio/mpeg', 'wav' => 'audio/wav', 'aac' => 'audio/aac'][$ext] ?? $mime];
+}
+
+/** Uloží nahranou hlasovou zprávu (pole z $_FILES). Volitelný text = popisek. */
+function message_add_voice(array $user, array $upload, ?string $text, ?int $duration): int
+{
+    [$file, $playMime] = message_store_audio($upload);
     $text = trim((string) $text);
-    $playMime = ['m4a' => 'audio/mp4', 'webm' => 'audio/webm'][$ext] ?? $mime;
     db_query("INSERT INTO messages (user_id, sender_name, kind, text, file, mime, duration_s, created_at) VALUES (?, ?, 'voice', ?, ?, ?, ?, ?)",
         [$user['id'], $user['name'], $text === '' ? null : mb_substr($text, 0, MESSAGE_TEXT_MAX), $file, $playMime,
          $duration ? max(1, min(MESSAGE_MAX_SECONDS, $duration)) : null, db_datetime(now())]);
@@ -92,10 +123,56 @@ function message_add_voice(array $user, array $upload, ?string $text, ?int $dura
     return (int) db()->lastInsertId();
 }
 
+/**
+ * Odpověď mámy na zprávu (z tabletu): nahrávka, nebo text (rychlá odpověď).
+ * Adresát = ten, kdo poslal původní zprávu. Pošle mu upozornění do mobilu.
+ */
+function message_add_reply(int $replyTo, ?array $upload, ?string $text, ?int $duration): int
+{
+    $orig = db_one('SELECT m.id, m.user_id FROM messages m JOIN family_users u ON u.id = m.user_id
+                    WHERE m.id = ? AND m.from_mom = 0 AND u.active = 1', [$replyTo]);
+    if (!$orig) {
+        throw new InvalidArgumentException('Odesílatel už v appce není, odpověď nejde poslat.');
+    }
+    $text = trim((string) $text);
+    if ($upload) {
+        [$file, $playMime] = message_store_audio($upload);
+        db_query("INSERT INTO messages (user_id, from_mom, reply_to, sender_name, kind, file, mime, duration_s, created_at, shown_at)
+                  VALUES (?, 1, ?, ?, 'voice', ?, ?, ?, ?, ?)",
+            [$orig['user_id'], $replyTo, mom_name(), $file, $playMime, $duration ? max(1, min(MESSAGE_MAX_SECONDS, $duration)) : null,
+             db_datetime(now()), db_datetime(now())]);
+    } else {
+        if ($text === '' || mb_strlen($text) > MESSAGE_TEXT_MAX) {
+            throw new InvalidArgumentException('Odpověď je prázdná.');
+        }
+        db_query("INSERT INTO messages (user_id, from_mom, reply_to, sender_name, kind, text, created_at, shown_at) VALUES (?, 1, ?, ?, 'text', ?, ?, ?)",
+            [$orig['user_id'], $replyTo, mom_name(), $text, db_datetime(now()), db_datetime(now())]);
+    }
+    $id = (int) db()->lastInsertId();
+    message_mark($replyTo, 'heard');
+    push_to_user((int) $orig['user_id'], [
+        'title' => mom_name() . ' ti odpověděla',
+        'body' => $upload ? 'Hlasová odpověď – ťukni a poslechni si ji.' : $text,
+        'url' => '/rodina/#messages',
+        'tag' => 'reply-' . $id,
+    ]);
+    return $id;
+}
+
+/** Jméno člena rodiny podle id (pro „Odpověď pro Jan“). */
+function family_user_name(int $id): ?string
+{
+    static $cache = [];
+    if (!array_key_exists($id, $cache)) {
+        $cache[$id] = db_one('SELECT name FROM family_users WHERE id = ?', [$id])['name'] ?? null;
+    }
+    return $cache[$id];
+}
+
 /** Nepřehrané zprávy pro tablet (nejstarší první). */
 function messages_pending(): array
 {
-    return array_map('message_public', db_all('SELECT * FROM messages WHERE heard_at IS NULL ORDER BY created_at, id LIMIT 20'));
+    return array_map('message_public', db_all('SELECT * FROM messages WHERE heard_at IS NULL AND from_mom = 0 ORDER BY created_at, id LIMIT 20'));
 }
 
 /** Posledních pár zpráv pro tablet (přehrát znovu). */

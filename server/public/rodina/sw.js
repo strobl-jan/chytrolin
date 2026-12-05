@@ -1,6 +1,6 @@
-// Service worker rodinné appky: jen aby šla appka nainstalovat a otevřít i při výpadku sítě
-// (ukáže poslední verzi stránky). API se nikdy necachuje. Později sem přibydou notifikace (Web Push).
-const CACHE = 'rodina-v1';
+// Service worker rodinné appky: instalace appky, otevření i při výpadku sítě (poslední verze stránky)
+// a upozornění do mobilu (Web Push). API se nikdy necachuje.
+const CACHE = 'rodina-v2';
 const SHELL = ['/rodina/', '/rodina/app.css', '/rodina/app.js', '/assets/js/ui.js', '/assets/js/icons.js'];
 
 self.addEventListener('install', (e) => {
@@ -22,4 +22,28 @@ self.addEventListener('fetch', (e) => {
     }
     return res;
   }).catch(() => caches.match(e.request.mode === 'navigate' ? '/rodina/' : url.pathname, { ignoreSearch: true })));
+});
+
+// Upozornění ze serveru: {title, body, url, tag}
+self.addEventListener('push', (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch (err) { data = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(data.title || 'Tablet pro mámu', {
+    body: data.body || '',
+    tag: data.tag || undefined,
+    icon: '/rodina/icon-192.png',
+    badge: '/rodina/icon-192.png',
+    data: { url: data.url || '/rodina/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/rodina/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) {
+      if (c.url.startsWith(self.location.origin + '/rodina/')) { c.navigate?.(url); return c.focus(); }
+    }
+    return self.clients.openWindow(url);
+  }));
 });

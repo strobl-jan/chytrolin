@@ -638,3 +638,24 @@ body.has-alerts .nav-item { min-height: 40px; }
 .fact-body { flex: 1; min-width: 0; }
 .fact-label { font-size: 13px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.05em; }
 .fact-text { font-size: 17px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ------------------------------------------------------------ Odpověď mámy a srdíčka */
+.reply-dialog { max-width: 860px; }
+.reply-dialog .title { font-size: 34px; font-weight: 750; }
+.reply-label { font-size: 16px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: 0.05em; }
+.reply-quick { display: flex; flex-wrap: wrap; gap: 10px; }
+.reply-quick .btn { min-height: 64px; font-size: 21px; padding: 0 22px; }
+.reply-rec { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; min-height: 120px; }
+.reply-rec > .btn { min-height: 72px; min-width: 190px; font-size: 21px; }
+.rec-big { display: inline-flex; align-items: center; gap: 14px; min-height: 96px; padding: 0 34px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-size: 24px; font-weight: 700; cursor: pointer; }
+.rec-big.recording { background: #d6453b; color: #fff; animation: rec-pulse 1.4s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { box-shadow: 0 0 0 16px rgba(214, 69, 59, 0.2); } }
+.reply-rec .rec-time { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.reply-status { min-height: 24px; font-size: 19px; color: var(--ink-2); text-align: center; }
+.family-msg .btn { min-width: 170px; min-height: 64px; }
+.family-msg { grid-template-columns: minmax(0, 1fr) auto; }
+.family-msg .fm-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 8px; }
+.family-msg.mine { opacity: 0.85; }
+.gallery-heart { position: absolute; top: 6px; right: 8px; font-size: 26px; color: #e0465a; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+.viewer-bar .btn.liked { background: #e0465a; color: #fff; }

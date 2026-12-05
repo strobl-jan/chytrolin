@@ -13,7 +13,11 @@ if (!current_device() && !current_admin() && !($family && $family['can_messages'
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
-$m = db_one("SELECT file, mime FROM messages WHERE id = ? AND kind = 'voice'", [(int) ($_GET['id'] ?? 0)]);
+$m = db_one("SELECT file, mime, user_id FROM messages WHERE id = ? AND kind = 'voice'", [(int) ($_GET['id'] ?? 0)]);
+// Člen rodiny slyší jen svoje zprávy a odpovědi mámy jemu
+if ($m && !current_device() && !current_admin() && (int) $m['user_id'] !== (int) $family['id']) {
+    $m = null;
+}
 $path = $m ? message_dir() . '/' . basename((string) $m['file']) : null;
 if (!$path || !is_file($path)) {
     http_response_code(404);

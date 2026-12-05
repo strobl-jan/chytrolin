@@ -1,4 +1,5 @@
-// Rodinná appka do mobilu: zprávy pro mámu (hlas i text), její kalendář a fotky do galerie na tabletu.
+// Rodinná appka do mobilu: zprávy pro mámu (hlas i text) a její odpovědi, kalendář, fotky do galerie,
+// společný nákupní seznam, upozornění do mobilu (Web Push) a stav tabletu.
 // Čisté ES moduly, prvky přes h() – data se nikdy nevkládají jako HTML.
 
 import { h, setChildren, icon } from '/assets/js/ui.js';
@@ -90,10 +91,18 @@ async function start() {
     me = null;
     if (e.status !== 401) { setChildren(app, note(e.message, true), btn('Zkusit znovu', start, { cls: 'primary' })); return; }
   }
-  if (me && !me.can[tabKey(tab)]) tab = ['messages', 'calendar', 'photos'].find((t) => me.can[tabKey(t)]) || 'messages';
+  const fromHash = location.hash.replace('#', '');
+  if (TAB_IDS.includes(fromHash)) tab = fromHash;
+  if (me && !me.can[tab]) tab = TAB_IDS.find((t) => me.can[t]) || 'messages';
   render();
 }
-const tabKey = (t) => ({ messages: 'messages', calendar: 'calendar', photos: 'photos' }[t]);
+const TAB_IDS = ['messages', 'calendar', 'photos', 'shopping'];
+const tabKey = (t) => t;
+// Ťuknutí na upozornění otevře appku na správné záložce
+window.addEventListener('hashchange', () => {
+  const t = location.hash.replace('#', '');
+  if (me && TAB_IDS.includes(t) && me.can[t] && t !== tab) { tab = t; render(); }
+});
 
 let cleanup = null;
 function render() {
@@ -104,19 +113,25 @@ function render() {
     ['messages', 'Zprávy', 'message'],
     ['calendar', 'Kalendář', 'calendar'],
     ['photos', 'Fotky', 'photos'],
+    ['shopping', 'Nákup', 'list'],
   ].filter(([t]) => me.can[tabKey(t)]);
   const main = h('main', { class: 'main' });
+  const tabletLine = h('small', { text: `Přihlášen: ${me.name}` });
+  if (me.notify_tablet) loadTabletLine(tabletLine);
+  history.replaceState(null, '', `#${tab}`);
   setChildren(app,
     h('header', { class: 'top' },
       h('div', { class: 'who' }, h('img', { src: '/rodina/icon-192.png', alt: '', class: 'logo' }),
-        h('div', {}, h('strong', { text: 'Pro mámu' }), h('small', { text: `Přihlášen: ${me.name}` }))),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Odhlásit', onclick: logout }, icon('logout', { size: 22 }))),
+        h('div', {}, h('strong', { text: 'Pro mámu' }), tabletLine)),
+      h('div', { class: 'row' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Upozornění a nastavení', onclick: openSettings }, icon('bell', { size: 22 })),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Odhlásit', onclick: logout }, icon('logout', { size: 22 })))),
     main,
     tabs.length > 1 ? h('nav', { class: 'tabs' }, tabs.map(([t, label, ic]) =>
       h('button', { type: 'button', class: t === tab ? 'active' : '', onclick: () => { tab = t; render(); } },
         icon(ic, { size: 24 }), h('span', { text: label })))) : null);
   if (!tabs.length) { main.append(note('Zatím nemáš žádné oprávnění – řekni Janovi.')); return; }
-  cleanup = ({ messages: viewMessages, calendar: viewCalendar, photos: viewPhotos })[tab](main) || null;
+  cleanup = ({ messages: viewMessages, calendar: viewCalendar, photos: viewPhotos, shopping: viewShopping })[tab](main) || null;
 }
 
 function renderLogin() {
@@ -175,12 +190,16 @@ function viewMessages(main) {
     h('h1', { text: 'Zpráva pro mámu' }),
     recorder.el,
     h('div', { class: 'card' }, text, h('div', { class: 'row end' }, sendText)),
-    h('h2', { text: 'Poslané' }), list);
+    h('h2', { text: 'Zprávy' }), list);
 
   async function load() {
     try {
       const { messages } = await call('GET', 'family_messages');
       setChildren(list, messages.length ? messages.map(messageItem) : note('Zatím jsi nic neposlal.'));
+      // Odpověď od mámy je přečtená, jakmile ji uvidíš (hlasová až po přehrání)
+      for (const m of messages) {
+        if (m.from_mom && !m.heard && !m.audio) call('POST', 'family_messages', { json: { heard: m.id } }).catch(() => {});
+      }
     } catch (e) { setChildren(list, note(e.message, true)); }
   }
   load();
@@ -189,6 +208,16 @@ function viewMessages(main) {
 }
 
 function messageItem(m) {
+  if (m.from_mom) {
+    const player = m.audio ? h('audio', { controls: true, preload: 'none', src: m.audio,
+      onplay: () => { if (!m.heard) { m.heard = true; call('POST', 'family_messages', { json: { heard: m.id } }).catch(() => {}); } } }) : null;
+    return h('div', { class: `card item from-mom${m.heard ? '' : ' unread'}` },
+      h('div', { class: 'item-head' },
+        h('strong', { text: `${me.mom || 'Máma'} odpověděla${m.kind === 'voice' ? ' hlasem' : ''}` }),
+        h('small', { text: m.when })),
+      m.text ? h('p', { class: 'mom-text', text: m.text }) : null,
+      player);
+  }
   const status = m.heard ? `✓ Slyšela ${m.heard_when}` : m.shown ? 'Ukázáno na tabletu' : 'Čeká na tablet';
   return h('div', { class: 'card item' },
     h('div', { class: 'item-head' },
@@ -412,8 +441,9 @@ function viewPhotos(main) {
   async function load() {
     try {
       const { photos } = await call('GET', 'family_photos');
-      setChildren(grid, photos.length ? photos.map((p) => h('figure', { class: p.hidden ? 'hidden-photo' : '' },
+      setChildren(grid, photos.length ? photos.map((p) => h('figure', { class: `${p.hidden ? 'hidden-photo' : ''} ${p.liked ? 'is-liked' : ''}`.trim() },
         h('img', { src: p.thumb, alt: '', loading: 'lazy' }),
+        p.liked ? h('span', { class: 'liked', title: 'Mámě se líbí', text: '❤' }) : null,
         h('figcaption', {}, h('span', { text: [p.from, p.when].filter(Boolean).join(' · ') }),
           p.mine ? h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Smazat fotku', onclick: async () => {
             if (!confirm('Smazat fotku z tabletu i z OneDrivu?')) return;
@@ -422,6 +452,117 @@ function viewPhotos(main) {
     } catch (e) { setChildren(grid, note(e.message, true)); }
   }
   load();
+}
+
+// ------------------------------------------------------------------ Nákup
+
+function viewShopping(main) {
+  const input = h('input', { type: 'text', maxlength: 120, placeholder: 'Co koupit?', enterkeyhint: 'done' });
+  const list = h('div', { class: 'list' });
+  const clear = btn('Smazat koupené', () => send({ clear_done: true }), { ic: 'trash' });
+  main.append(
+    h('h1', { text: 'Nákupní seznam' }),
+    h('form', { class: 'card row', onsubmit: (e) => { e.preventDefault(); add(); } },
+      h('div', { class: 'grow' }, input), btn('Přidat', null, { cls: 'primary', ic: 'plus', type: 'submit' })),
+    list,
+    h('div', { class: 'row end' }, clear),
+    h('p', { class: 'muted', text: 'Seznam je společný s mámou – přidává na tabletu nebo hlasem. Odškrtni, co koupíš.' }));
+  let items = [];
+  const draw = () => {
+    clear.hidden = !items.some((i) => i.done);
+    setChildren(list, items.length ? items.map((i) => h('label', { class: `card shop-row${i.done ? ' done' : ''}` },
+      h('input', { type: 'checkbox', checked: i.done, onchange: (e) => send({ id: i.id, done: e.target.checked }) }),
+      h('span', { class: 'shop-text', text: i.text }),
+      h('small', { text: i.done ? `koupil(a) ${i.done_by || ''}`.trim() : (i.added_by || me.mom || 'Máma') }),
+      h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Smazat', onclick: (e) => { e.preventDefault(); send({ delete: i.id }); } }, icon('x', { size: 18 }))))
+      : note('Seznam je prázdný.'));
+  };
+  async function load() { try { items = (await call('GET', 'shopping')).items; draw(); } catch (e) { setChildren(list, note(e.message, true)); } }
+  async function send(json) { try { items = (await call('POST', 'shopping', { json })).items; draw(); } catch (e) { toast(e.message); } }
+  function add() { const t = input.value.trim(); if (!t) return; input.value = ''; send({ add: [t] }); }
+  load();
+  const timer = setInterval(load, 20000);
+  return () => clearInterval(timer);
+}
+
+// ------------------------------------------------------------------ Upozornění a stav tabletu
+
+async function loadTabletLine(el) {
+  try {
+    const { tablet } = await call('GET', 'family_push');
+    if (!tablet) return;
+    const bat = tablet.battery !== null ? ` · baterie ${tablet.battery} %${tablet.charging ? ' ⚡' : ''}` : '';
+    el.textContent = `Tablet ${tablet.online ? '● online' : `○ offline, naposledy ${tablet.last_seen}`}${bat}`;
+    el.className = tablet.online ? 'tablet-ok' : 'tablet-off';
+  } catch (e) { /* jen informace */ }
+}
+
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+async function currentSubscription() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+
+async function openSettings() {
+  const status = h('p', { class: 'note' });
+  const actions = h('div', { class: 'row' });
+  const close = () => sheet.remove();
+  const sheet = h('div', { class: 'sheet' }, h('div', { class: 'sheet-bg', onclick: close }),
+    h('div', { class: 'sheet-body' },
+      h('div', { class: 'row between' }, h('h2', { text: 'Upozornění' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Zavřít', onclick: close }, icon('x', { size: 22 }))),
+      h('p', { class: 'muted', text: me.notify_tablet
+        ? 'Přijde upozornění, když ti máma odpoví, dá srdíčko tvé fotce, nebo když je tablet dlouho offline či se vybíjí.'
+        : 'Přijde upozornění, když ti máma odpoví nebo dá srdíčko tvé fotce.' }),
+      status, actions));
+  document.body.append(sheet);
+
+  async function refresh() {
+    setChildren(actions);
+    if (!pushSupported()) {
+      status.textContent = isIOS() && !isStandalone()
+        ? 'Na iPhonu fungují upozornění jen v appce přidané na plochu: v Safari Sdílet → Přidat na plochu, pak appku otevři z plochy.'
+        : 'Tenhle prohlížeč upozornění neumí.';
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      status.textContent = 'Upozornění máš pro tuhle appku zakázaná. Povol je v nastavení telefonu (Nastavení → Oznámení).';
+      return;
+    }
+    const sub = await currentSubscription().catch(() => null);
+    status.textContent = sub ? '✓ Upozornění jsou na tomhle telefonu zapnutá.' : 'Upozornění jsou vypnutá.';
+    actions.append(sub
+      ? h('div', { class: 'row' }, btn('Zkusit', test, { ic: 'bell' }), btn('Vypnout', () => disable(sub), { ic: 'x' }))
+      : btn('Zapnout upozornění', enable, { cls: 'primary', ic: 'bell' }));
+  }
+  async function enable() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { refresh(); return; }
+      const { public_key: key } = await call('GET', 'family_push');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+      await call('POST', 'family_push', { json: { subscribe: sub.toJSON() } });
+      toast('Upozornění zapnutá.');
+    } catch (e) { toast(e.message || 'Upozornění se nepodařilo zapnout.'); }
+    refresh();
+  }
+  async function disable(sub) {
+    try { await call('POST', 'family_push', { json: { unsubscribe: sub.endpoint } }); await sub.unsubscribe(); } catch (e) { toast(e.message); }
+    refresh();
+  }
+  async function test() {
+    try { await call('POST', 'family_push', { json: { test: true } }); toast('Posláno – za chvíli by mělo přijít.'); } catch (e) { toast(e.message); }
+  }
+  refresh();
+}
+
+function b64ToBytes(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
 }
 
 start();

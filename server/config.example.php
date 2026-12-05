@@ -69,6 +69,14 @@ return [
     // Soubor s přihlášením k OneDrivu – TAJNÉ, mimo git a public/, zapisovatelný pro www-data (rclone do něj ukládá obnovený token).
     'RCLONE_CONFIG'        => '/etc/chytrolin/rclone/rclone.conf',
     // 'GRAPH_API_URL' => 'https://graph.microsoft.com/v1.0',   // jen pro testy
+
+    // Rodinná appka: jak se máma ukáže v upozorněních („Máma ti odpověděla“)
+    'MOM_NAME' => 'Máma',
+    // Upozornění do mobilu (Web Push). Klíč se vytvoří sám; subject = mailto: nebo https adresa (výchozí BASE_URL).
+    // 'VAPID_SUBJECT' => 'https://chytrolin.example.cz',
+    // 'VAPID_KEY_FILE' => '/cesta/mimo/public/vapid.pem',
+    // Po kolika minutách bez spojení přijde upozornění „Tablet se neozývá“
+    'MONITOR_OFFLINE_MINUTES' => 30,
     // 'RCLONE_BIN' => 'rclone',
     // 'FFMPEG_BIN'  => 'ffmpeg',
     // 'FFPROBE_BIN' => 'ffprobe',

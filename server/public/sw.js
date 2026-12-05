@@ -52,6 +52,9 @@ const SHELL_FILES = [
   '/assets/js/modules/videos.js',
   '/assets/js/modules/family.js',
   '/assets/js/messages.js',
+  '/assets/js/reply.js',
+  '/assets/js/morning.js',
+  '/assets/js/modules/shopping.js',
 ];
 
 self.addEventListener('install', (event) => {

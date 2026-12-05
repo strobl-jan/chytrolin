@@ -91,6 +91,22 @@ function applyCommands() {
   engine?.setCommands(Object.keys(cmds).length ? cmds : null);
 }
 
+/**
+ * Mikrofon pro nahrání odpovědi rodině (jen po ťuknutí mámy). Oslovení mezitím neposlouchá.
+ * @returns {Promise<{stream: MediaStream, release: () => void}>}
+ */
+export async function borrowMic() {
+  engine?.pause();
+  try {
+    const own = !engine?.stream;
+    const stream = await micStream();
+    return { stream, release: () => { if (own) stream.getTracks().forEach((t) => t.stop()); engine?.resume(); } };
+  } catch (e) {
+    engine?.resume();
+    throw e;
+  }
+}
+
 async function micStream() {
   if (engine?.stream) return engine.stream;
   return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });

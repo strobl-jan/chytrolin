@@ -69,12 +69,13 @@ if (request_method() === 'POST') {
     json_out(['ok' => true]);
 }
 
-$rows = db_all('SELECT id, source_rev, uploader, uploaded_by, added_at, hidden FROM photos ORDER BY added_at DESC, id DESC LIMIT 60');
+$rows = db_all('SELECT id, source_rev, uploader, uploaded_by, added_at, hidden, liked_at FROM photos ORDER BY added_at DESC, id DESC LIMIT 60');
 json_out(['photos' => array_map(static fn ($r) => [
     'id' => (int) $r['id'],
     'thumb' => '/api/photo.php?id=' . $r['id'] . '&size=thumb&v=' . substr(md5((string) $r['source_rev']), 0, 8),
     'from' => $r['uploader'],
     'mine' => (int) $r['uploaded_by'] === (int) $user['id'],
     'hidden' => (bool) $r['hidden'],
+    'liked' => $r['liked_at'] !== null,
     'when' => message_when_text(new DateTimeImmutable($r['added_at'])),
 ], $rows)]);

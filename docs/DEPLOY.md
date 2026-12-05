@@ -111,6 +111,11 @@ Smazání videa na OneDrivu ho smaže i z tabletu (a smaže i jeho převedenou v
 Adresa `https://…/rodina/`. Účty zakládá admin → **Rodina**. Podrobnosti v `docs/RODINA.md`.
 Nahrávání fotek z mobilu potřebuje v PHP `upload_max_filesize` aspoň 20M a `post_max_size` aspoň 25M
 (viz VPS_POZADAVKY). Hlasové zprávy se ukládají do `server/storage/messages/` (zapisovatelné pro uživatele PHP).
+Odpovědi mámy z tabletu převádí na M4A `ffmpeg` (stejný jako pro videa).
+Upozornění do mobilu (Web Push): klíč se vytvoří sám v `server/storage/vapid.pem`. Volitelně v configu
+`VAPID_SUBJECT` (`mailto:…` nebo https adresa; jinak se použije `BASE_URL` – musí být https) a `VAPID_KEY_FILE`.
+Server musí smět ven na `web.push.apple.com` a `fcm.googleapis.com` (HTTPS). Hlídání tabletu: cron `monitor.php` (krok 9)
+a u účtu v adminu → Rodina zaškrtnout *Hlídání tabletu*. Jméno mámy v upozorněních: `MOM_NAME` (výchozí „Máma“).
 
 ## 8. SearXNG (hledání pro asistenta)
 ```bash
@@ -128,6 +133,7 @@ Port je vázaný jen na `127.0.0.1` – zvenku není dostupný. `SEARXNG_URL` = 
 5,20,35,50 * * * * php /var/www/chytrolin/server/cron/news.php       >/dev/null 2>&1
 2,17,32,47 * * * * php /var/www/chytrolin/server/cron/photos_sync.php >/dev/null 2>&1
 8,23,38,53 * * * * php /var/www/chytrolin/server/cron/video_sync.php >/dev/null 2>&1
+1-56/5 * * * * php /var/www/chytrolin/server/cron/monitor.php       >/dev/null 2>&1
 ```
 Připomínky cron nepotřebují – tablet se serveru ptá každých 30 s.
 

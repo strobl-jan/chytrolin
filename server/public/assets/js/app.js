@@ -11,6 +11,7 @@ import { initAssistant, isActive as assistantActive, setAlarmDismiss } from './a
 import { initAlerts, isRinging } from './alerts.js';
 import { initMessages, isActive as messageActive } from './messages.js';
 import { initMorning, isActive as morningActive } from './morning.js';
+import { isReplying } from './reply.js';
 import home from './modules/home.js';
 import weather from './modules/weather.js';
 import calendar from './modules/calendar.js';
@@ -117,7 +118,7 @@ initIdle({
   config,
   isHome: () => currentName === 'home',
   goHome: () => go('home'),
-  isBlocked: () => reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive(),
+  isBlocked: () => reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive() || isReplying(),
   saver,
 });
 
@@ -165,7 +166,7 @@ async function heartbeat() {
 }
 
 function maybeApplyUpdate() {
-  if (!pendingVersion || reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive()) return;
+  if (!pendingVersion || reminderActive() || assistantActive() || isRinging() || messageActive() || morningActive() || isReplying()) return;
   const calm = saver.isVisible() || (currentName === 'home' && idleSeconds() > 60);
   if (calm) reloadApp(pendingVersion);
 }

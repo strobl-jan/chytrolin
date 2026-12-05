@@ -9,6 +9,7 @@ import { api } from './api.js';
 import { h, button, setChildren } from './ui.js';
 import { chime } from './sound.js';
 import { speak, stopSpeaking } from './speech.js';
+import { openReply, setQuickReplies } from './reply.js';
 
 const POLL_MS = 20000;
 const REPEAT_CHIME_MS = 3 * 60 * 1000;
@@ -36,6 +37,7 @@ async function poll() {
   await flush();
   let data;
   try { data = await api.get('messages'); } catch (e) { return; }
+  setQuickReplies(data.quick_replies);
   for (const m of data.pending || []) {
     if (done.has(m.id) || current?.id === m.id || queue.some((q) => q.id === m.id)) continue;
     queue.push(m);
@@ -64,6 +66,7 @@ function showNext() {
       m.text ? h('div', { class: 'note message-text', text: m.text }) : null,
       h('div', { class: 'actions' },
         playBtn,
+        button('Odpovědět', () => { clearInterval(repeatTimer); stopAudio(); stopSpeaking(); openReply(m, () => finish(m)); }, { icon: 'send' }),
         button(queue.length ? 'Další zpráva' : 'Rozumím', () => finish(m), { icon: 'check' })))));
 
   // Ohlášení a hned potom samotná zpráva (hlasovka nebo přečtený vzkaz).

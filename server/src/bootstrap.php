@@ -48,6 +48,8 @@ require_once __DIR__ . '/messages.php';
 require_once __DIR__ . '/shopping.php';
 require_once __DIR__ . '/facts.php';
 require_once __DIR__ . '/morning.php';
+require_once __DIR__ . '/webpush.php';
+require_once __DIR__ . '/monitor.php';
 require_once __DIR__ . '/radar.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/tts.php';
