@@ -75,6 +75,11 @@ return [
     // Upozornění do mobilu (Web Push). Klíč se vytvoří sám; subject = mailto: nebo https adresa (výchozí BASE_URL).
     // 'VAPID_SUBJECT' => 'https://chytrolin.example.cz',
     // 'VAPID_KEY_FILE' => '/cesta/mimo/public/vapid.pem',
+    // Upozornění do Android appky Rodina (Firebase Cloud Messaging), návod v docs/RODINA_ANDROID.md.
+    // JSON klíč servisního účtu je TAJNÝ: patří do secrets/, nikdy do repa ani do public/.
+    // 'FCM_SERVICE_ACCOUNT_FILE' => '/var/www/chytrolin.vaswebar.cz/secrets/firebase-service-account.json',
+    // Veřejné údaje Firebase aplikace (Nastavení projektu → Vaše aplikace → Android), appka si je stáhne sama:
+    // 'FCM_CLIENT' => ['api_key' => 'AIza…', 'app_id' => '1:1234567890:android:abc…', 'sender_id' => '1234567890'],
     // Po kolika minutách bez spojení přijde upozornění „Tablet se neozývá“
     'MONITOR_OFFLINE_MINUTES' => 30,
     // 'RCLONE_BIN' => 'rclone',

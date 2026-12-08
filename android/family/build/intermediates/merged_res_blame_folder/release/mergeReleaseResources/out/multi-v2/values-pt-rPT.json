@@ -1,0 +1,60 @@
+{
+    "logs": [
+        {
+            "outputFile": "cz.vaswebar.rodina.family-mergeReleaseResources-1:/values-pt-rPT/values-pt-rPT.xml",
+            "map": [
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/f455ab873fe6dd33f815d4b03c8ddb54/transformed/core-1.9.0/res/values-pt-rPT/values-pt-rPT.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "100",
+                        "endOffsets": "151"
+                    },
+                    "to": {
+                        "startLines": "20",
+                        "startColumns": "4",
+                        "startOffsets": "2389",
+                        "endColumns": "100",
+                        "endOffsets": "2485"
+                    }
+                },
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/8ca3bfd46f8aa876fa6c48aefa9a2f4b/transformed/play-services-base-18.9.0/res/values-pt-rPT/values.xml",
+                    "from": {
+                        "startLines": "4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20",
+                        "startColumns": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                        "startOffsets": "220,321,480,604,708,872,996,1114,1219,1403,1507,1673,1800,1955,2129,2193,2258",
+                        "endColumns": "100,158,123,103,163,123,117,104,183,103,165,126,154,173,63,64,82",
+                        "endOffsets": "320,479,603,707,871,995,1113,1218,1402,1506,1672,1799,1954,2128,2192,2257,2340"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18,19",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,160,323,451,559,727,855,977,1231,1419,1527,1697,1828,1987,2165,2233,2302",
+                        "endColumns": "104,162,127,107,167,127,121,108,187,107,169,130,158,177,67,68,86",
+                        "endOffsets": "155,318,446,554,722,850,972,1081,1414,1522,1692,1823,1982,2160,2228,2297,2384"
+                    }
+                },
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/8ce0b51df0c04f3a8f1d9c8c65a50177/transformed/play-services-basement-18.9.0/res/values-pt-rPT/values.xml",
+                    "from": {
+                        "startLines": "4",
+                        "startColumns": "0",
+                        "startOffsets": "222",
+                        "endColumns": "140",
+                        "endOffsets": "362"
+                    },
+                    "to": {
+                        "startLines": "10",
+                        "startColumns": "4",
+                        "startOffsets": "1086",
+                        "endColumns": "144",
+                        "endOffsets": "1226"
+                    }
+                }
+            ]
+        }
+    ]
+}

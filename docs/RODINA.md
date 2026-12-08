@@ -6,7 +6,8 @@ Bez App Storu a bez Macu. Funguje na iPhonu i Androidu.
 ## Instalace do telefonu
 1. Jan v adminu → **Rodina** založí účet (jméno, které uvidí máma, přihlašovací jméno, heslo, co smí).
 2. V telefonu otevřít `https://chytrolin.vaswebar.cz/rodina/` a přihlásit se.
-3. **iPhone:** Safari → Sdílet → *Přidat na plochu*. **Android:** Chrome → ⋮ → *Přidat na plochu* / *Instalovat aplikaci*.
+3. **iPhone:** Safari → Sdílet → *Přidat na plochu*. **Android:** doporučená je appka **Rodina** (APK, upozornění přes
+   Firebase) – viz [RODINA_ANDROID.md](RODINA_ANDROID.md). Jinak jde i Chrome → ⋮ → *Přidat na plochu*.
    Appka pak má vlastní ikonu a otevírá se přes celou obrazovku. Přihlášení vydrží 180 dní od posledního použití.
 
 ## Co umí (verze R1)

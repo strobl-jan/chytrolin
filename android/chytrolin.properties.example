@@ -12,3 +12,7 @@ storeFile=/home/jan/keys/chytrolin.jks
 storePassword=
 keyAlias=chytrolin
 keyPassword=
+
+# Appka Rodina pro telefony (./build-release.sh rodina) – vlastní číslo verze
+familyVersionCode=1
+familyVersionName=1.0.0

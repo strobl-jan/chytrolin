@@ -116,6 +116,8 @@ Upozornění do mobilu (Web Push): klíč se vytvoří sám v `server/storage/va
 `VAPID_SUBJECT` (`mailto:…` nebo https adresa; jinak se použije `BASE_URL` – musí být https) a `VAPID_KEY_FILE`.
 Server musí smět ven na `web.push.apple.com` a `fcm.googleapis.com` (HTTPS). Hlídání tabletu: cron `monitor.php` (krok 9)
 a u účtu v adminu → Rodina zaškrtnout *Hlídání tabletu*. Jméno mámy v upozorněních: `MOM_NAME` (výchozí „Máma“).
+Android appka **Rodina** (APK pro telefony sourozenců, upozornění přes Firebase): `FCM_SERVICE_ACCOUNT_FILE` (JSON klíč
+v `secrets/`) a `FCM_CLIENT` v configu, odchozí HTTPS na `oauth2.googleapis.com`. Celý postup v `docs/RODINA_ANDROID.md`.
 
 ## 8. SearXNG (hledání pro asistenta)
 ```bash

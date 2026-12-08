@@ -1,0 +1,14 @@
+[
+    {
+        "merged": "cz.vaswebar.rodina.family-release-3:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "cz.vaswebar.rodina.family-main-4:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "cz.vaswebar.rodina.family-release-3:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "cz.vaswebar.rodina.family-main-4:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "cz.vaswebar.rodina.family-release-3:/drawable_ic_notification.xml.flat",
+        "source": "cz.vaswebar.rodina.family-main-4:/drawable/ic_notification.xml"
+    }
+]

@@ -1,8 +1,9 @@
 <?php
 /**
  * Rodinná appka – upozornění do mobilu (Web Push) a stav tabletu.
- * GET                         {public_key, tablet: stav tabletu (jen s „Hlídáním tabletu“)}
- * POST {subscribe: odběr}     zapnout upozornění na tomto zařízení
+ * GET                         {public_key, fcm: údaje Firebase pro Android appku (nebo null), tablet: stav tabletu (jen s „Hlídáním tabletu“)}
+ * POST {subscribe: odběr}     zapnout upozornění na tomto zařízení (Web Push)
+ * POST {subscribe_fcm: token}  zapnout upozornění v Android appce Rodina
  * POST {unsubscribe: endpoint} vypnout
  * POST {test: true}           zkušební upozornění
  */
@@ -16,6 +17,8 @@ if (request_method() === 'POST') {
     try {
         if (isset($in['subscribe']) && is_array($in['subscribe'])) {
             push_subscribe((int) $user['id'], $in['subscribe'], $_SERVER['HTTP_USER_AGENT'] ?? null);
+        } elseif (isset($in['subscribe_fcm'])) {
+            fcm_subscribe((int) $user['id'], (string) $in['subscribe_fcm'], $_SERVER['HTTP_USER_AGENT'] ?? null);
         } elseif (isset($in['unsubscribe'])) {
             push_unsubscribe((int) $user['id'], (string) $in['unsubscribe']);
         } elseif (!empty($in['test'])) {
@@ -27,4 +30,4 @@ if (request_method() === 'POST') {
     }
     json_out(['ok' => true]);
 }
-json_out(['public_key' => vapid_public_key(), 'tablet' => $user['notify_tablet'] ? tablet_status() : null]);
+json_out(['public_key' => vapid_public_key(), 'fcm' => fcm_client_config(), 'tablet' => $user['notify_tablet'] ? tablet_status() : null]);

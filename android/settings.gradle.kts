@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Chytrolin"
 include(":app")
+include(":family")

@@ -70,6 +70,7 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
   „Jan ti posílá zprávu“, odesílatel vidí „✓ Slyšela“), mámin kalendář na dálku a nahrávání fotek do galerie
   (rovnou na OneDrive). Máma odpoví hlasem nebo rychlou odpovědí, dá srdíčko fotce; společný nákupní seznam;
   upozornění do mobilu (Web Push) a hlídání tabletu (offline, baterie). Účty v adminu → Rodina. Viz `docs/RODINA.md`.
+- **Appka Rodina pro Android** (`android/family`): totéž jako aplikace v telefonu s upozorněním přes Firebase. Viz `docs/RODINA_ANDROID.md`.
 - **Ranní pozdrav a zajímavosti:** při prvním dotyku dne Chytrolín řekne svátek, počasí, program, narozeniny, nové fotky
   a zajímavost dne (databáze 140+ zajímavostí a pouček, admin → Zajímavosti).
 - **Nákupní seznam** na tabletu, hlasem i z receptu; **videa** (i z YouTube) pokračují tam, kde máma skončila.
@@ -86,5 +87,6 @@ režimem, zprávy, rodinné fotky a hlasový asistent „Chytrolín“. Specifik
 - [ ] Data: narozeniny do kalendáře, recepty (ručně / z fotky / diktováním), fotky na OneDrive.
 - [ ] U mámy: doladit oslovení na `/wake-test.html` (10 dotazů z 3 m, falešné aktivace z TV).
 - [ ] Založit účty rodiny (admin → Rodina) a přidat appku na plochu telefonu (`docs/RODINA.md`).
+- [ ] Firebase projekt + `FCM_*` v configu, sestavit a nainstalovat appku Rodina do Android telefonů (`docs/RODINA_ANDROID.md`).
 - [ ] V appce v telefonu zapnout upozornění (zvoneček) a zkusit *Zkusit*; cron `monitor.php`.
 - [ ] Rozhodnout fázi 5 (nouze přes ntfy) a 4 sporné dny jmenin (6. 1., 28. 10., 2. 11., 7. 12.).

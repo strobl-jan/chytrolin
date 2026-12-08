@@ -1,0 +1,8 @@
+cz.vaswebar.rodina.family-pngs-0 /home/user/chytrolin/android/family/build/generated/res/pngs/release
+cz.vaswebar.rodina.family-updated_navigation_xml-1 /home/user/chytrolin/android/family/build/generated/updated_navigation_xml/release
+cz.vaswebar.rodina.family-packageReleaseResources-2 /home/user/chytrolin/android/family/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+cz.vaswebar.rodina.family-packageReleaseResources-3 /home/user/chytrolin/android/family/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+cz.vaswebar.rodina.family-release-4 /home/user/chytrolin/android/family/build/intermediates/merged_res/release/mergeReleaseResources
+cz.vaswebar.rodina.family-main-5 /home/user/chytrolin/android/family/src/main/res
+cz.vaswebar.rodina.family-release-6 /home/user/chytrolin/android/family/src/release/res
+gradleHome-0 /root/.gradle

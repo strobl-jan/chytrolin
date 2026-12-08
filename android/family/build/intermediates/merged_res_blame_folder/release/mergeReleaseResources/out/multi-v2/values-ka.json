@@ -1,0 +1,60 @@
+{
+    "logs": [
+        {
+            "outputFile": "cz.vaswebar.rodina.family-mergeReleaseResources-1:/values-ka/values-ka.xml",
+            "map": [
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/8ce0b51df0c04f3a8f1d9c8c65a50177/transformed/play-services-basement-18.9.0/res/values-ka/values.xml",
+                    "from": {
+                        "startLines": "4",
+                        "startColumns": "0",
+                        "startOffsets": "218",
+                        "endColumns": "138",
+                        "endOffsets": "356"
+                    },
+                    "to": {
+                        "startLines": "10",
+                        "startColumns": "4",
+                        "startOffsets": "1065",
+                        "endColumns": "142",
+                        "endOffsets": "1203"
+                    }
+                },
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/f455ab873fe6dd33f815d4b03c8ddb54/transformed/core-1.9.0/res/values-ka/values-ka.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "100",
+                        "endOffsets": "151"
+                    },
+                    "to": {
+                        "startLines": "20",
+                        "startColumns": "4",
+                        "startOffsets": "2275",
+                        "endColumns": "100",
+                        "endOffsets": "2371"
+                    }
+                },
+                {
+                    "source": "/root/.gradle/caches/9.9.3/transforms/8ca3bfd46f8aa876fa6c48aefa9a2f4b/transformed/play-services-base-18.9.0/res/values-ka/values.xml",
+                    "from": {
+                        "startLines": "4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20",
+                        "startColumns": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                        "startOffsets": "216,317,462,586,692,842,972,1090,1194,1363,1467,1618,1742,1899,2034,2096,2153",
+                        "endColumns": "100,144,123,105,149,129,117,103,168,103,150,123,156,134,61,56,71",
+                        "endOffsets": "316,461,585,691,841,971,1089,1193,1362,1466,1617,1741,1898,2033,2095,2152,2224"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,11,12,13,14,15,16,17,18,19",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,160,309,437,547,701,835,957,1208,1381,1489,1644,1772,1933,2072,2138,2199",
+                        "endColumns": "104,148,127,109,153,133,121,107,172,107,154,127,160,138,65,60,75",
+                        "endOffsets": "155,304,432,542,696,830,952,1060,1376,1484,1639,1767,1928,2067,2133,2194,2270"
+                    }
+                }
+            ]
+        }
+    ]
+}

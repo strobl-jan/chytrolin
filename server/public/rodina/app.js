@@ -95,6 +95,7 @@ async function start() {
   if (TAB_IDS.includes(fromHash)) tab = fromHash;
   if (me && !me.can[tab]) tab = TAB_IDS.find((t) => me.can[t]) || 'messages';
   render();
+  if (me) nativeSync();
 }
 const TAB_IDS = ['messages', 'calendar', 'photos', 'shopping'];
 const tabKey = (t) => t;
@@ -145,6 +146,8 @@ function renderLogin() {
     err.hidden = true;
     try {
       me = (await call('POST', 'family_auth', { json: { action: 'login', username: user.value, password: pass.value } })).user;
+      // V Android appce rovnou nabídni zapnutí upozornění
+      if (nativeApp && !nativeState().token) setTimeout(openSettings, 400);
       render();
     } catch (ex) {
       err.textContent = ex.message;
@@ -162,6 +165,10 @@ function renderLogin() {
 
 async function logout() {
   if (!confirm('Odhlásit se z appky?')) return;
+  // Odhlášený telefon už nemá dostávat upozornění tohoto účtu
+  const token = nativeApp ? nativeState().token : '';
+  if (token) { try { await call('POST', 'family_push', { json: { unsubscribe: token } }); } catch (e) { /* nevadí */ } }
+  try { localStorage.removeItem('rodina-fcm'); } catch (e) { /* nevadí */ }
   try { await call('POST', 'family_auth', { json: { action: 'logout' } }); } catch (e) { /* stejně odhlásit */ }
   me = null;
   render();
@@ -497,6 +504,32 @@ async function loadTabletLine(el) {
   } catch (e) { /* jen informace */ }
 }
 
+// Android appka Rodina: upozornění přes Firebase místo Web Push (WebView Web Push neumí)
+const nativeApp = window.RodinaAndroid || null;
+function nativeState() {
+  try { return JSON.parse(nativeApp.pushState()); } catch (e) { return {}; }
+}
+/** Zavolá appku a počká na její odpověď ({ok, token, error}). */
+function nativeEnable(config) {
+  return new Promise((resolve) => {
+    window.rodinaNativePush = (r) => { window.rodinaNativePush = null; resolve(r || {}); };
+    nativeApp.enablePush(JSON.stringify(config));
+  });
+}
+/** Po startu appky: když telefon mezitím dostal nový token, pošli ho na server (tiše). */
+async function nativeSync() {
+  if (!nativeApp) return;
+  const st = nativeState();
+  if (!st.token || !st.allowed) return;
+  try {
+    if (localStorage.getItem('rodina-fcm') === st.token) return;
+  } catch (e) { /* bez úložiště se pošle vždy */ }
+  try {
+    await call('POST', 'family_push', { json: { subscribe_fcm: st.token } });
+    try { localStorage.setItem('rodina-fcm', st.token); } catch (e) { /* nevadí */ }
+  } catch (e) { /* zkusí se příště */ }
+}
+
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -522,6 +555,7 @@ async function openSettings() {
 
   async function refresh() {
     setChildren(actions);
+    if (nativeApp) { refreshNative(); return; }
     if (!pushSupported()) {
       status.textContent = isIOS() && !isStandalone()
         ? 'Na iPhonu fungují upozornění jen v appce přidané na plochu: v Safari Sdílet → Přidat na plochu, pak appku otevři z plochy.'
@@ -538,6 +572,47 @@ async function openSettings() {
       ? h('div', { class: 'row' }, btn('Zkusit', test, { ic: 'bell' }), btn('Vypnout', () => disable(sub), { ic: 'x' }))
       : btn('Zapnout upozornění', enable, { cls: 'primary', ic: 'bell' }));
   }
+  // --- Android appka (Firebase)
+  function refreshNative() {
+    const st = nativeState();
+    if (st.token && !st.allowed) {
+      status.textContent = 'Upozornění máš pro appku vypnutá v telefonu.';
+      actions.append(btn('Otevřít nastavení telefonu', () => nativeApp.openNotificationSettings(), { ic: 'bell' }));
+      return;
+    }
+    status.textContent = st.token ? '✓ Upozornění jsou na tomhle telefonu zapnutá.' : 'Upozornění jsou vypnutá.';
+    actions.append(st.token
+      ? h('div', { class: 'row' }, btn('Zkusit', test, { ic: 'bell' }), btn('Vypnout', disableNative, { ic: 'x' }))
+      : btn('Zapnout upozornění', enableNative, { cls: 'primary', ic: 'bell' }));
+  }
+  async function enableNative() {
+    try {
+      const { fcm } = await call('GET', 'family_push');
+      if (!fcm) { toast('Upozornění pro Android zatím nejsou na serveru nastavená. Napiš Janovi.'); return; }
+      status.textContent = 'Zapínám…';
+      const r = await nativeEnable(fcm);
+      if (!r.ok) {
+        if (r.error === 'denied') {
+          status.textContent = 'Telefon upozornění nepovolil.';
+          setChildren(actions, btn('Otevřít nastavení telefonu', () => nativeApp.openNotificationSettings(), { ic: 'bell' }));
+          return;
+        }
+        throw new Error(r.error || 'Upozornění se nepodařilo zapnout.');
+      }
+      await call('POST', 'family_push', { json: { subscribe_fcm: r.token } });
+      try { localStorage.setItem('rodina-fcm', r.token); } catch (e) { /* nevadí */ }
+      toast('Upozornění zapnutá.');
+    } catch (e) { toast(e.message || 'Upozornění se nepodařilo zapnout.'); }
+    refresh();
+  }
+  async function disableNative() {
+    const { token } = nativeState();
+    try { if (token) await call('POST', 'family_push', { json: { unsubscribe: token } }); } catch (e) { toast(e.message); }
+    nativeApp.disablePush();
+    try { localStorage.removeItem('rodina-fcm'); } catch (e) { /* nevadí */ }
+    setTimeout(refresh, 300);
+  }
+
   async function enable() {
     try {
       const perm = await Notification.requestPermission();

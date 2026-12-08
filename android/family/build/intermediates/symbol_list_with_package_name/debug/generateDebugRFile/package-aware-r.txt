@@ -1,0 +1,13 @@
+cz.vaswebar.rodina
+color accent
+color bg
+drawable ic_launcher_foreground
+drawable ic_notification
+mipmap ic_launcher
+string app_name
+string channel_desc
+string channel_name
+string offline_detail
+string offline_title
+string retry
+style Theme_Rodina

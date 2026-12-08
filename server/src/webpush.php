@@ -215,7 +215,7 @@ function push_to_user(int $userId, array $message): int
     $sent = 0;
     try {
         foreach (db_all('SELECT s.* FROM push_subscriptions s JOIN family_users u ON u.id = s.user_id WHERE s.user_id = ? AND u.active = 1', [$userId]) as $sub) {
-            $code = webpush_send($sub, $message);
+            $code = ($sub['kind'] ?? 'web') === 'fcm' ? fcm_send($sub['endpoint'], $message) : webpush_send($sub, $message);
             if ($code >= 200 && $code < 300) {
                 $sent++;
                 db_query('UPDATE push_subscriptions SET last_ok_at = ?, fail_count = 0 WHERE id = ?', [db_datetime(now()), $sub['id']]);
