@@ -1,8 +1,0 @@
-cz.vaswebar.rodina.family-pngs-0 /home/user/chytrolin/android/family/build/generated/res/pngs/debug
-cz.vaswebar.rodina.family-updated_navigation_xml-1 /home/user/chytrolin/android/family/build/generated/updated_navigation_xml/debug
-cz.vaswebar.rodina.family-packageDebugResources-2 /home/user/chytrolin/android/family/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-cz.vaswebar.rodina.family-packageDebugResources-3 /home/user/chytrolin/android/family/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-cz.vaswebar.rodina.family-debug-4 /home/user/chytrolin/android/family/build/intermediates/merged_res/debug/mergeDebugResources
-cz.vaswebar.rodina.family-debug-5 /home/user/chytrolin/android/family/src/debug/res
-cz.vaswebar.rodina.family-main-6 /home/user/chytrolin/android/family/src/main/res
-gradleHome-0 /root/.gradle
